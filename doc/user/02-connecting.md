@@ -219,7 +219,9 @@ deferred constraint not satisfied (SQLSTATE 40002), rolls the
 transaction back, and `terminate` gives its failure. It waits for the
 server to close at most the read timeout, else 60 seconds. `close`
 closes the connection at once, without Terminate, and the server then
-ends the session.
+ends the session, rolling back a transaction open. A JDBC connection's
+`close` rolls back a transaction open, autocommit off, before it sends
+Terminate, so it commits nothing the program did not commit.
 
 `canceller` gives what cancels the statement the connection runs, from
 another thread: it opens a connection of its own, carrying the key the

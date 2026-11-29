@@ -238,14 +238,29 @@ final class JdbcConnection implements TurborelConnection {
             return;
         }
         closeStatements();
-        if (session.isLost()) {
+        try {
+            rolledBack();
+            if (!session.isLost() && !session.inTransaction()) {
+                session.terminate();
+            }
+        } finally {
             session.close();
+        }
+    }
+
+    /**
+     * Rolls back the transaction open, if one is, before close sends Terminate, which would commit
+     * it as SESSION.COMMIT_AT_END says (RULES.md D16). A ROLLBACK that fails leaves the transaction
+     * open, and close then drops the connection without Terminate, which the server rolls back.
+     */
+    private void rolledBack() {
+        if (session.isLost() || !session.inTransaction()) {
             return;
         }
         try {
-            session.terminate();
-        } finally {
-            session.close();
+            session.statements().query("ROLLBACK");
+        } catch (TurborelException failed) {
+            // The connection is dropped without Terminate, and the server rolls back.
         }
     }
 

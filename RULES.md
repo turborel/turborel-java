@@ -58,6 +58,7 @@ Each is told in full in [§7](#7-the-decisions).
 | D13 | TLS is the JDK's, and the platform's authorities are the JDK's trusted ones |
 | D14 | JDBC's types are mapped from each column's declared type, else as the server sends it |
 | D15 | The routine debugger is the driver's own interface, reached through `TurborelConnection` |
+| D16 | `close` rolls back a transaction open before it sends Terminate; `abort` only drops the connection |
 
 ---
 
@@ -615,6 +616,22 @@ of the packages the module does not export, and a frame's values are
 the objects `getObject` gives. A failure is the driver's as ever (D9).
 An Event the server sends unasked is kept wherever a reply is read, and
 `waitForEvent` takes it.
+
+#### D16. `close` rolls back a transaction open before it sends Terminate; `abort` only drops the connection
+
+JDBC leaves what `Connection.close` does with a transaction open to the
+driver, and the practice every database API follows is to roll it back.
+The server ends a session that its client terminates as
+SESSION.COMMIT_AT_END says, ON unless set, so Terminate alone would
+commit what the program never committed. So `close`, with a transaction
+open, sends ROLLBACK first, then Terminate. A ROLLBACK that fails leaves
+the transaction open, and `close` then sends no Terminate but drops the
+connection, as the server rolls back the session of a connection that
+ends without one (Turborel's `server/src/native.rs`).
+`abort` sends nothing and drops the connection, so it rolls back as
+well. The low-level client's `terminate` stays turborel-client's, ending
+the session as SESSION.COMMIT_AT_END says; its `close`, and a pool's,
+drop the connection.
 
 ---
 

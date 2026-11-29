@@ -84,10 +84,14 @@ gives the SQL with JDBC's escapes translated
 connection, as given, and never sent.
 
 **Closing.** `close` closes each of the connection's statements and
-their result sets, sends Terminate, so the server ends the session's
-transaction as its setting SESSION.COMMIT_AT_END says, then closes the
-stream; closing it again does nothing. `abort` closes the stream at
-once, sending nothing. A connection the server or the stream lost is
+their result sets. With a transaction open, autocommit off, it rolls the
+transaction back first, whatever the session's setting
+SESSION.COMMIT_AT_END says, so nothing the program did not commit is
+committed (RULES.md D16). It then sends Terminate and closes the stream;
+closing it again does nothing. Should the ROLLBACK fail, the transaction
+still open, it sends no Terminate but closes the stream, and the server
+rolls the transaction back. `abort` closes the stream at once, sending
+nothing, and the server rolls back the transaction open. A connection the server or the stream lost is
 closed too; a call that uses it then fails.
 
 ## ERRORS

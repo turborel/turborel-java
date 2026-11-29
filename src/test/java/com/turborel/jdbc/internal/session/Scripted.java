@@ -71,6 +71,18 @@ public final class Scripted {
     }
 
     /**
+     * A frame of {@code kind} whose body is {@code body}'s.
+     *
+     * @param kind its kind
+     * @param body its body
+     * @return the frame
+     * @throws TurborelException never
+     */
+    public static byte[] frame(char kind, Writer body) throws TurborelException {
+        return Script.frame(kind, body);
+    }
+
+    /**
      * Every byte the client wrote to a connection {@link #after} made, its login's first.
      *
      * @param connection the connection

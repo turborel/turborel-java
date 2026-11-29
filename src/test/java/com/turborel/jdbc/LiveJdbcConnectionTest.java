@@ -262,4 +262,36 @@ class LiveJdbcConnectionTest {
             }
         }
     }
+
+    /**
+     * Verifies: [CLIENT Connecting] a connection closed with a transaction open rolls it back first,
+     * whatever SESSION.COMMIT_AT_END says, ON here: what it wrote is not committed, as another
+     * connection sees; one aborted is dropped, and the server rolls it back too ([DESIGN] D16).
+     */
+    @Test
+    void closeRollsBackTheTransactionOpen() throws SQLException, IOException {
+        try (Connection setUp = LiveJdbc.connect();
+                Statement s = setUp.createStatement()) {
+            s.execute("CREATE TABLE CLOSED_OPEN (ID INTEGER)");
+        }
+        Connection writer = LiveJdbc.connect();
+        writer.setAutoCommit(false);
+        try (Statement s = writer.createStatement()) {
+            s.execute("SET SESSION.COMMIT_AT_END = 'ON'");
+            s.executeUpdate("INSERT INTO CLOSED_OPEN VALUES (1)");
+        }
+        writer.close();
+        Connection aborted = LiveJdbc.connect();
+        aborted.setAutoCommit(false);
+        try (Statement s = aborted.createStatement()) {
+            s.executeUpdate("INSERT INTO CLOSED_OPEN VALUES (2)");
+        }
+        aborted.abort(Runnable::run);
+        try (Connection reader = LiveJdbc.connect();
+                Statement s = reader.createStatement();
+                ResultSet rs = s.executeQuery("SELECT COUNT(*) FROM CLOSED_OPEN")) {
+            assertTrue(rs.next());
+            assertEquals(0, rs.getInt(1), "nothing committed");
+        }
+    }
 }

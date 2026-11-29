@@ -196,7 +196,10 @@ new cancel key, no transaction active after it.
 
 **Ending.** `terminate` sends Terminate and waits for the server to
 close, at most the read timeout, else `TERMINATE_WITHIN`; the server
-ends the session as SESSION.COMMIT_AT_END says. `close` closes at once.
+ends the session as SESSION.COMMIT_AT_END says, so a transaction open is
+committed if it is ON, its default. `close` closes at once, without
+Terminate, and the server rolls back a transaction open. A JDBC
+connection's `close` rolls back first ([Connection](02-api-connection.md)).
 `canceller` gives what cancels the statement running, over a connection
 of its own, carrying the session's cancel key, which it never shows;
 `cancel` gives up after `CANCEL_WITHIN`. A connection lost takes no

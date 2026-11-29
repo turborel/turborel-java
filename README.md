@@ -35,7 +35,8 @@ writes large objects, copies, imports and exports rows, and connects by
 settings to one of several servers, pipelines requests, pools
 connections and holds an SQL-agent's named connections; and over it
 JDBC 4.3's driver, connections, statements, result sets and metadata
-serve programs and database tools, DBeaver and DataGrip among them. What
+serve programs and database tools, DBeaver and DataGrip among them; a
+connection closed with a transaction open rolls it back first. What
 JDBC has no place for, as the routine debugger, is the driver's own
 interface, reached through `TurborelConnection`.
 [CONFORMANCE.md](CONFORMANCE.md) shows what is done, row by row, and
