@@ -60,7 +60,8 @@ JDBC's compliance tests. It logs nothing, so `getParentLogger` fails.
 | SQLCODE | SQLSTATE | When |
 |---|---|---|
 | -919 | 08001 | `connect`: a setting that cannot be read, or settings no connection can be made by |
-| | | `connect`: as [Connections](21-connections.md) says of connecting |
+| | 08004 | `connect`: the server rejected the connection for now, as while its database is opened again, or each server named did; connecting again may make it, so a `SQLTransientConnectionException` |
+| | | `connect`: as [Connections](21-connections.md) says of connecting; one of class 08 but 08004 a `SQLNonTransientConnectionException`, its cause the `TurborelException` |
 | -900 | 0A000 | `getParentLogger`, a `SQLFeatureNotSupportedException` |
 
 ## EXAMPLES

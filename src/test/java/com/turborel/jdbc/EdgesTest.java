@@ -354,7 +354,9 @@ class EdgesTest {
     /**
      * Verifies: [DESIGN] D9 a failure of SQLSTATE class 42, or the older 2A and 37, is thrown as a
      * SQLSyntaxErrorException of its SQLSTATE, vendor code and message, its cause the failure; a
-     * failure of another class, or not the driver's, as it is.
+     * connection rejected for now, 08004, as a SQLTransientConnectionException, any other of class
+     * 08 a SQLNonTransientConnectionException; a failure of another class, or not the driver's, as
+     * it is.
      */
     @Test
     void syntaxFailuresAreSqlSyntaxErrors() {
@@ -365,6 +367,16 @@ class EdgesTest {
             assertEquals(state, classed.getSQLState());
             assertEquals(-103, classed.getErrorCode());
             assertEquals(failure, classed.getCause());
+        }
+        TurborelException again = new TurborelException(-919, "08004", "connect again");
+        SQLException transient_ = Errors.classed(again);
+        assertInstanceOf(java.sql.SQLTransientConnectionException.class, transient_);
+        assertEquals("08004", transient_.getSQLState());
+        assertEquals(again, transient_.getCause());
+        for (String state : List.of("08006", "08001", "08003")) {
+            SQLException lost = Errors.classed(new TurborelException(-919, state, "lost"));
+            assertInstanceOf(java.sql.SQLNonTransientConnectionException.class, lost, state);
+            assertEquals(state, lost.getSQLState());
         }
         TurborelException data = new TurborelException(-301, "22012", "division by zero");
         assertEquals(data, Errors.classed(data));

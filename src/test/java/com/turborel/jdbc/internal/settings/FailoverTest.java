@@ -67,7 +67,8 @@ class FailoverTest {
 
     /**
      * Verifies: [CLIENT Several servers] of one server tried, its own failure is given; of
-     * several, SQLSTATE 08001 names each and why, or 28000 where the last refused the user, each
+     * several, SQLSTATE 08001 names each and why, or 28000 where the last refused the user, or
+     * 08004 where each rejected the connection for now, as during a reopen of its database, each
      * failure kept as suppressed; of none, 08001.
      */
     @Test
@@ -86,6 +87,18 @@ class FailoverTest {
         assertEquals(
                 "28000",
                 Failover.noneKept(List.of("b", "a"), List.of(lost, refused)).getSQLState());
+        TurborelException again = new TurborelException(-919, "08004", "connect again");
+        assertEquals(
+                "08004",
+                Failover.noneKept(List.of("a", "b"), List.of(again, again)).getSQLState(),
+                "every server rejected it for now: connecting again may make it");
+        assertEquals(
+                "08001",
+                Failover.noneKept(List.of("a", "b"), List.of(again, lost)).getSQLState());
+        assertEquals(
+                "08001",
+                Failover.noneKept(List.of("a", "b"), List.of(refused, again)).getSQLState(),
+                "a server that rejected it for now refused no credentials");
         TurborelException none = Failover.noneKept(List.of(), List.of());
         assertEquals("08001", none.getSQLState());
         assertTrue(String.valueOf(none.getMessage()).contains("no server is named"));

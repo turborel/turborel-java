@@ -45,6 +45,9 @@ final class Failover {
     /** The SQLSTATE class of a refusal of the user. */
     private static final String REFUSED = "28";
 
+    /** The SQLSTATE of a connection a server rejected for now, as while its database reopens: connect again. */
+    private static final String REJECTED = "08004";
+
     private Failover() {}
 
     /** A seed of the system's randomness. */
@@ -232,8 +235,9 @@ final class Failover {
         String message = reasons.isEmpty()
                 ? "[CLIENT Several servers] no server is named"
                 : "[CLIENT Several servers] no server was kept: " + String.join("; ", reasons);
-        TurborelException failure = new TurborelException(
-                Broken.SQLCODE, refused ? Invalid.INVALID_AUTHORIZATION : Invalid.UNABLE_TO_CONNECT, message);
+        boolean rejected = !tried.isEmpty() && tried.stream().allMatch(t -> REJECTED.equals(t.getSQLState()));
+        String state = refused ? Invalid.INVALID_AUTHORIZATION : rejected ? REJECTED : Invalid.UNABLE_TO_CONNECT;
+        TurborelException failure = new TurborelException(Broken.SQLCODE, state, message);
         tried.forEach(failure::addSuppressed);
         return failure;
     }

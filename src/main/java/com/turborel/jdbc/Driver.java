@@ -74,7 +74,11 @@ public final class Driver implements java.sql.Driver {
         if (!acceptsURL(url)) {
             return null;
         }
-        return new JdbcConnection(settings(url, info).connect(), url);
+        try {
+            return new JdbcConnection(settings(url, info).connect(), url);
+        } catch (SQLException failure) {
+            throw Errors.classed(failure);
+        }
     }
 
     @Override
