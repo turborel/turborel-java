@@ -187,7 +187,10 @@ jacoco {
     toolVersion = libs.versions.jacoco.get()
 }
 
+// The report is of the tests run, and the floor of the report made, so asking for either runs the
+// tests first, live ones too where a server is named (RULES.md D7, R-COV-1).
 tasks.jacocoTestReport {
+    dependsOn(tasks.test)
     inputs.property("liveServerDigest", liveServerDigest)
     reports {
         xml.required = true
@@ -197,6 +200,7 @@ tasks.jacocoTestReport {
 
 // The coverage floor (RULES.md R-COV-1): it only rises (R-COV-2).
 tasks.jacocoTestCoverageVerification {
+    dependsOn(tasks.jacocoTestReport)
     violationRules {
         rule {
             limit {
