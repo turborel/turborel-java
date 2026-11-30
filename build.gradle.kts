@@ -127,14 +127,20 @@ tasks.javadoc {
     }
 }
 
+// The digest of the live tests' server image, as CI pulled it, in TURBOREL_TEST_SERVER_DIGEST: an
+// input of the tests and their coverage report, so a new image runs them again while the same image
+// may take them from the build cache; empty where none is given.
+val liveServerDigest = providers.environmentVariable("TURBOREL_TEST_SERVER_DIGEST").orElse("")
+
 tasks.test {
     useJUnitPlatform()
     javaLauncher = javaToolchains.launcherFor {
         languageVersion = testJava.map { JavaLanguageVersion.of(it) }
     }
     // The live tests run only where TURBOREL_TEST_SERVER names a server (RULES.md R-TEST-8): a
-    // change of it, or of the server's settings, runs the tests again.
+    // change of it, of the image it names, or of the server's settings, runs the tests again.
     inputs.property("liveServer", providers.environmentVariable("TURBOREL_TEST_SERVER").orElse(""))
+    inputs.property("liveServerDigest", liveServerDigest)
     inputs.file(layout.projectDirectory.file("test/server/live.settings"))
     finalizedBy(tasks.jacocoTestReport)
 }
@@ -182,6 +188,7 @@ jacoco {
 }
 
 tasks.jacocoTestReport {
+    inputs.property("liveServerDigest", liveServerDigest)
     reports {
         xml.required = true
         html.required = true

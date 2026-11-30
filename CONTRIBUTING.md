@@ -68,6 +68,9 @@ The live tests run where `TURBOREL_TEST_SERVER` names the server, a
 `turboreld` binary or `docker:` and an image, as CI names
 `ghcr.io/turborel/turborel:nightly` on Linux; the server is set up as
 `test/server/live.settings` says, and the coverage floor counts them.
+CI passes the pulled image's digest in `TURBOREL_TEST_SERVER_DIGEST`,
+an input of the tests and the coverage report, so a new nightly image
+runs them again while the same one may come from the build cache.
 Cover normal cases, boundaries, and robustness cases with the exact
 SQLCODE and SQLSTATE expected (R-TEST-2). Each test cites what it
 verifies, by its Javadoc comment, beginning `Verifies:` (R-TRACE-1). A fixed defect gets a test that
