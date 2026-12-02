@@ -170,7 +170,10 @@ tried at each address it resolves to, each step within the connect
 timeout. A server that cannot be reached, refuses the user, or is not
 of the role asked is passed for the next. With none kept, the failure
 names each address and why (SQLSTATE 08001; 28000 if the last refused
-the user).
+the user). A server that refuses the connection for good, SQLSTATE
+08T01, as while its database is held, ends the connecting at once with
+its own failure, given as it sent it; neither it nor the next server is
+tried again.
 
 `target` asks for a role. `read-write` keeps a server that takes
 changes: a server alone, or its replicated group's primary. `read-only`

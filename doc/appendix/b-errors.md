@@ -42,6 +42,7 @@ classes itself:
 | 01T01 | Reset or ChangeUser rolled back the transaction that was active: a notice, of severity NOTICE |
 | class 08 but 08003 | The connection is lost; through JDBC a `SQLNonTransientConnectionException`, but 08004's |
 | 08004 | The server rejected the connection for now, as a login while its database is opened again: connect again. Of several servers, the next is tried, and the failure is 08004 if each rejected it so; through JDBC a `SQLTransientConnectionException`, never a refusal of the user's credentials, which is class 28 |
+| 08T01 | The server refused the connection for good, as while its database is held, before Hello is read or in reply to it. Its message is given as the server sent it, and the driver never connects again for it, nor tries the next of several servers; through JDBC a `SQLNonTransientConnectionException` |
 | class 28, SQLCODE -919 | Credentials refused: the connection is lost, at a login or a change of user |
 | TB920 | SQLCODE -920: the statement was cancelled; the session goes on |
 | TBR01 | SQLCODE -920: a replica had not applied REPLICATION.READ_AFTER's position in time; the session goes on |

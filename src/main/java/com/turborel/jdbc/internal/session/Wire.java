@@ -70,6 +70,39 @@ final class Wire {
     }
 
     /**
+     * Writes Hello, the first frame of a connection. A server refusing every connection sends its
+     * Error before it reads Hello, and may have closed already: if Hello cannot be written, the
+     * server's first frame is read, and an Error there is the failure given, as the server gave it
+     * ([PROTOCOL Opening a connection]).
+     *
+     * @param hello the Hello
+     * @throws TurborelException the codec's refusal; the server's Error, if Hello cannot be written
+     *     and one came; else a connection failure
+     */
+    void hello(Request hello) throws TurborelException {
+        byte[] frame = hello.encode();
+        try {
+            write(frame, null);
+        } catch (TurborelException unsent) {
+            throw refusedFirst(unsent);
+        }
+    }
+
+    /** The server's Error, if its first frame is one; else {@code unsent}, a failure to read it kept with it. */
+    private TurborelException refusedFirst(TurborelException unsent) {
+        try {
+            if (receive(FrameHeader.MAX_BODY, false) instanceof Reply.Error error) {
+                TurborelException refused = error.failure().toException();
+                refused.addSuppressed(unsent);
+                return refused;
+            }
+        } catch (TurborelException unread) {
+            unsent.addSuppressed(unread);
+        }
+        return unsent;
+    }
+
+    /**
      * The next frame the server sends, decoded: inflated first if it came compressed and
      * compression was granted; else a compressed frame fails.
      *

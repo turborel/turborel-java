@@ -145,7 +145,7 @@ public final class Connection implements AutoCloseable {
     /** Sends Hello, then answers each Challenge until Ready, as [PROTOCOL Opening a connection]. */
     private void logIn(String user, Mechanism mechanism, Offer offer) throws TurborelException {
         String name = mechanism.name();
-        send(new Request.Hello(user, name, mechanism.initial(), offer.capabilities(), offer.attributes()));
+        wire.hello(new Request.Hello(user, name, mechanism.initial(), offer.capabilities(), offer.attributes()));
         while (true) {
             Reply reply = receive();
             if (reply instanceof Reply.Challenge challenge) {

@@ -29,7 +29,8 @@ import org.jspecify.annotations.Nullable;
  * host tried in the order given, or in an order chosen at random for each connection under {@link
  * LoadBalance#RANDOM}, and each address a host's name resolves to in turn, every step within the
  * connect timeout. A server reached, logged in to and of the role the settings ask ({@link Role})
- * is kept; another is left and the next tried. No server kept, the failure says why each was not.
+ * is kept; another is left and the next tried, but for a refusal for good (SQLSTATE 08T01), which
+ * ends the connecting at once. No server kept, the failure says why each was not.
  * As Turborel's {@code client/src/failover.rs}.
  */
 final class Failover {
@@ -47,6 +48,12 @@ final class Failover {
 
     /** The SQLSTATE of a connection a server rejected for now, as while its database reopens: connect again. */
     private static final String REJECTED = "08004";
+
+    /**
+     * The SQLSTATE of a connection refused for good, as of a database held: the server's failure
+     * given as it is, never tried again, and no other server tried after it.
+     */
+    private static final String REFUSED_FOR_GOOD = "08T01";
 
     private Failover() {}
 
@@ -97,6 +104,9 @@ final class Failover {
                 try {
                     return attempt(settings, host, reached.resolved().target());
                 } catch (TurborelException failure) {
+                    if (REFUSED_FOR_GOOD.equals(failure.getSQLState())) {
+                        throw failure;
+                    }
                     at.add(reached.at());
                     tried.add(failure);
                 }
