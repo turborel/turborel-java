@@ -57,9 +57,9 @@ The same in every driver; the status of each row is in its table.
 
 | Part | Rows |
 |---|---|
-| The protocol | 277 |
+| The protocol | 276 |
 | The client library | 104 |
-| Settings, pipelines and pools | 82 |
+| Settings, pipelines and pools | 83 |
 | All but the standard API | 463 |
 
 ---
@@ -278,7 +278,6 @@ they follow Turborel's RULES.md D89 and `src/json/binary.rs`.
 | P-OPEN-6 | Ready at login never compressed; compression begins after it | `[PROTOCOL Opening a connection]` | done |
 | P-OPEN-7 | A version other than 1 refused (SQLSTATE 08004) | `[PROTOCOL Opening a connection]` | done |
 | P-OPEN-8 | A user name not an identifier, or a mechanism not served, refused before any exchange (SQLSTATE 28000) | `[PROTOCOL Opening a connection]` | done |
-| P-OPEN-9 | A refusal not to retry (SQLSTATE 08T01), an Error sent before Hello is read or in reply to it, read even if Hello cannot be written, given as sent, never retried, no other host tried after it | `[PROTOCOL Opening a connection]` | done |
 
 ### Mechanisms
 
@@ -859,6 +858,7 @@ From `doc/client/02-library-connections.md`, Settings, Pipelines and Pools.
 | C-HOSTS-6 | `target=read-only`, a replica that follows its group | `[CLIENT Several servers]` | done |
 | C-HOSTS-7 | The role told by SERVER_READ_ONLY; of a server that does not tell it, read from INFORMATION_SCHEMA.REPLICAS | `[CLIENT Several servers]` | done |
 | C-HOSTS-8 | The role a connection's session sees | `[CLIENT Several servers]` | done |
+| C-HOSTS-9 | A refusal not to retry (SQLSTATE 08T01), an Error sent before Hello is read or in reply to it, read even if Hello cannot be written, given as sent, never retried, no other host tried after it | `[CLIENT Several servers]` | done |
 
 ### TLS by mode
 
