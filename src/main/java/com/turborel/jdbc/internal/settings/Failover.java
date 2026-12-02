@@ -50,8 +50,8 @@ final class Failover {
     private static final String REJECTED = "08004";
 
     /**
-     * The SQLSTATE of a connection refused for good, as of a database held: the server's failure
-     * given as it is, never tried again, and no other server tried after it.
+     * The SQLSTATE of a connection refused for good, as of a database held. The server's failure
+     * is given as it is, never tried again, and no other server is tried after it.
      */
     private static final String REFUSED_FOR_GOOD = "08T01";
 

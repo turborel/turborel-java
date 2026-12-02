@@ -18,14 +18,14 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 /**
- * Hello that cannot be written, to a server that sent its Error before reading Hello and closed:
- * the server's first frame read, and its Error the failure given.
+ * Hello that cannot be written, to a server that sent its Error before reading Hello and closed,
+ * the server's first frame read and its Error the failure given.
  */
 class HelloUnsentTest {
     /** The message the refusing server sends, which the failure gives exactly. */
     private static final String HELD = "the database is held: the account is suspended, call support";
 
-    /** A stream to a server that closed: each write fails, and its reads give the bytes it sent first. */
+    /** A stream to a server that closed, each write failing, its reads giving the bytes it sent first. */
     private static final class Closed implements Duplex {
         private final InputStream in;
         private boolean closed;
@@ -72,8 +72,7 @@ class HelloUnsentTest {
      */
     @Test
     void anErrorSentBeforeHelloIsGivenWhenHelloCannotBeWritten() throws TurborelException {
-        Writer refusal =
-                new Writer().bits32(-919).string("08T01").string(HELD).flag(false).flag(false).flag(false);
+        Writer refusal = new Writer().bits32(-919).string("08T01").string(HELD).flag(false).flag(false).flag(false);
         Closed refused = new Closed(Script.frame('E', refusal));
         TurborelException failure = opening(refused);
         assertEquals("08T01", failure.getSQLState());

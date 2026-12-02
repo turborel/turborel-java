@@ -20,9 +20,9 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * A connection refused for good, SQLSTATE 08T01, against servers on loopback: the server's failure
- * given as it sent it, never tried again, and no other server tried after it, whether the Error
- * comes before the server reads Hello or in reply to it.
+ * A connection refused for good, SQLSTATE 08T01, against servers on loopback. The server's failure
+ * is given as it sent it, never tried again, and no other server is tried after it, whether the
+ * Error comes before the server reads Hello or in reply to it.
  */
 class RefusedForGoodTest {
     /** The message the refusing server sends, which the failure gives exactly. */
@@ -34,15 +34,9 @@ class RefusedForGoodTest {
     /** How long a listener is asked for a connection the client may have made and it has not taken. */
     private static final int QUEUED_WAIT_MILLIS = 100;
 
-    /** The Error of a refusal for good, as sent before login: no rule, no position, no tail. */
+    /** The Error of a refusal for good, as sent before login, with no rule, no position and no tail. */
     private static byte[] refusal() throws TurborelException {
-        Writer body = new Writer()
-                .bits32(-919)
-                .string("08T01")
-                .string(HELD)
-                .flag(false)
-                .flag(false)
-                .flag(false);
+        Writer body = new Writer().bits32(-919).string("08T01").string(HELD).flag(false).flag(false).flag(false);
         return Frames.frame((byte) 'E', body.toByteArray());
     }
 
@@ -76,7 +70,7 @@ class RefusedForGoodTest {
     }
 
     /**
-     * Whether a connection the client made waits on {@code server}, not taken: one the client made
+     * Whether a connection the client made waits on {@code server}, not taken. One the client made
      * is queued before its connect returns, so none there means none was made.
      */
     private static boolean queued(ServerSocket server) throws IOException {
@@ -90,8 +84,9 @@ class RefusedForGoodTest {
     }
 
     private static Settings settings(ServerSocket first, ServerSocket second) throws TurborelException {
-        String uri = "turborel://ann@127.0.0.1:" + first.getLocalPort() + ",127.0.0.1:" + second.getLocalPort()
-                + "/?tls_mode=disable";
+        int one = first.getLocalPort();
+        int two = second.getLocalPort();
+        String uri = "turborel://ann@127.0.0.1:" + one + ",127.0.0.1:" + two + "/?tls_mode=disable";
         return Settings.resolveIn(Options.fromUri(uri), name -> null);
     }
 

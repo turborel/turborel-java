@@ -71,7 +71,7 @@ final class Wire {
 
     /**
      * Writes Hello, the first frame of a connection. A server refusing every connection sends its
-     * Error before it reads Hello, and may have closed already: if Hello cannot be written, the
+     * Error before it reads Hello, and may have closed already, so if Hello cannot be written the
      * server's first frame is read, and an Error there is the failure given, as the server gave it
      * ([PROTOCOL Opening a connection]).
      *
@@ -88,7 +88,7 @@ final class Wire {
         }
     }
 
-    /** The server's Error, if its first frame is one; else {@code unsent}, a failure to read it kept with it. */
+    /** The server's Error, if its first frame is one, else {@code unsent}, a failure to read it kept with it. */
     private TurborelException refusedFirst(TurborelException unsent) {
         try {
             if (receive(FrameHeader.MAX_BODY, false) instanceof Reply.Error error) {
