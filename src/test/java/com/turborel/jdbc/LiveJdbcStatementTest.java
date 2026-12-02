@@ -18,6 +18,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
@@ -355,6 +356,39 @@ class LiveJdbcStatementTest {
             assertEquals(cause.sqlcode(), syntax.getErrorCode(), "its vendor code the SQLCODE");
             SQLException own = assertThrows(SQLException.class, () -> s.setFetchSize(-1));
             assertEquals(-910, assertInstanceOf(TurborelException.class, own).getErrorCode());
+        }
+    }
+
+    /**
+     * Verifies: [CLIENT Running statements] EXPLAIN and EXPLAIN ANALYZE, of a query and of a data
+     * change, run through a Statement's query of no parameters, sent as direct SQL, each giving the
+     * plan's rows; an EXPLAIN prepared is refused with SQLSTATE 42000, as the server refuses it, a
+     * SQLSyntaxErrorException, and the connection goes on.
+     */
+    @Test
+    void explainRunsAsDirectSql() throws SQLException, IOException {
+        try (Connection c = LiveJdbc.connect();
+                Statement s = c.createStatement()) {
+            s.execute("CREATE TABLE EXPLAINED (ID INTEGER PRIMARY KEY, N INTEGER)");
+            s.execute("INSERT INTO EXPLAINED VALUES (1, 10), (2, 20)");
+            for (String sql : List.of(
+                    "EXPLAIN SELECT N FROM EXPLAINED WHERE ID = 1",
+                    "EXPLAIN ANALYZE SELECT N FROM EXPLAINED WHERE ID = 1",
+                    "EXPLAIN ANALYZE UPDATE EXPLAINED SET N = N + 1 WHERE ID = 2")) {
+                try (ResultSet rs = s.executeQuery(sql)) {
+                    assertTrue(rs.getMetaData().getColumnCount() >= 1, sql);
+                    assertTrue(rs.next(), sql);
+                    assertNotNull(rs.getString(1), sql);
+                }
+            }
+            SQLException refused = assertThrows(SQLException.class, () -> {
+                try (PreparedStatement p = c.prepareStatement("EXPLAIN SELECT N FROM EXPLAINED")) {
+                    p.executeQuery().close();
+                }
+            });
+            assertInstanceOf(java.sql.SQLSyntaxErrorException.class, refused, refused.getMessage());
+            assertEquals("42000", refused.getSQLState(), refused.getMessage());
+            assertTrue(c.isValid(0), "the connection goes on");
         }
     }
 }

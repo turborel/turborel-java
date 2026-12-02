@@ -28,7 +28,9 @@ counted them, granted `row-counts`, else 0. `executeQuery` of a
 statement that gives no result set is refused, as is `executeUpdate` of
 a query, its result set then closed. Running a statement closes its
 last result set. Each statement gives one result, so `getMoreResults`
-is false. Under autocommit each statement is its own transaction.
+is false. Under autocommit each statement is its own transaction. A
+`Statement` sends its SQL as it is, unprepared, so EXPLAIN and EXPLAIN
+ANALYZE, which the server runs only so, give the plan's rows.
 
 **Fetch size.** Of a fetch size of 0, the default, a query's rows are
 read whole as it runs. Of a fetch size above 0 they are read by a
@@ -39,7 +41,8 @@ cuts each character or binary string read to at most that many octets,
 a character string at a character's end as UTF-8 writes it, none if 0.
 
 **Prepared statements.** `prepareStatement` prepares the SQL at once,
-so a statement the server refuses fails there. Each `?` is a parameter,
+so a statement the server refuses fails there, as EXPLAIN is, with
+SQLSTATE 42000. Each `?` is a parameter,
 its type the server's, and a value set is made a value of that type, as
 [ResultSet and Metadata](04-api-result-sets.md) tells: so `setString`
 of an INTEGER parameter sends the number the text is, and `setObject`'s
