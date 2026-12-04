@@ -236,10 +236,11 @@ class LiveLobsTest {
     }
 
     /**
-     * Verifies: [CLIENT Running statements] a {@code ?} value longer than its column, cut to fit,
+     * Verifies: [CLIENT Prepared statements] a {@code ?} value longer than its column, cut to fit,
      * completes its INSERT with the warning 01004, the value kept as cut; a query comparing a
      * column with a {@code ?} longer than it never cuts it, so matches nothing and warns nothing,
-     * with ORDER BY or without.
+     * with ORDER BY or without; a {@code ?} string longer than the longest, 32767 characters, is
+     * refused with SQLSTATE 07006, one of 32767 taken ([CLIENT Running statements]).
      */
     @Test
     void aValueCutWarns() throws TurborelException, IOException {
@@ -260,6 +261,12 @@ class LiveLobsTest {
                         connection.warning(),
                         "a query's ? not cut, with" + (order.isEmpty() ? "out" : "") + " ORDER BY");
             }
+            Statement compared = statements.prepare("SELECT N FROM CUT_ROWS WHERE N = ?");
+            assertEquals(List.of(), rows(statements.execute(compared, List.of(new Value.Text("x".repeat(32_767))))));
+            TurborelException longest = assertThrows(
+                    TurborelException.class,
+                    () -> statements.execute(compared, List.of(new Value.Text("x".repeat(32_768)))));
+            assertEquals("07006", longest.getSQLState(), longest.getMessage());
             statements.query("ROLLBACK");
         }
     }
