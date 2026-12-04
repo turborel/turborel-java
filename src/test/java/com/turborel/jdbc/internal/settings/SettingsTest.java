@@ -86,7 +86,7 @@ class SettingsTest {
         assertEquals(List.of(new Host.Tcp(Settings.DEFAULT_HOST, Settings.DEFAULT_PORT)), bare.hosts());
         assertEquals(Timeouts.CONNECT_WITHIN, bare.connectTimeout(), "30 seconds by default");
         assertEquals(Path.of(System.getProperty("user.home"), ".turborel_pass"), bare.passfile());
-        assertEquals(TlsMode.PREFER, bare.tlsMode(), "prefer by default");
+        assertEquals(TlsMode.VERIFY_FULL, bare.tlsMode(), "verify-full by default");
         assertEquals(TargetRole.ANY, bare.target(), "any by default");
         assertEquals(LoadBalance.DISABLE, bare.loadBalance(), "disable by default");
         assertEquals(
@@ -161,7 +161,8 @@ class SettingsTest {
         assertEquals(TlsMode.VERIFY_CA, settings.tlsMode(), "the program over the service");
         assertEquals("env-user", settings.user(), "the environment where the service says nothing");
         assertNull(settings.applicationName());
-        assertEquals(ChannelBinding.PREFER, settings.channelBinding(), "the default");
+        assertNull(settings.channelBinding(), "none named");
+        assertEquals(ChannelBinding.REQUIRE, settings.bindingFor(true, true), "SCRAM over TLS verify-ca verifies");
         explicit.set(Options.SERVICE, "test");
         Settings chosen = Settings.resolveIn(explicit, env);
         assertEquals(List.of(new Host.Tcp("test-db", 7600)), chosen.hosts(), "the program names the service");
@@ -454,5 +455,52 @@ class SettingsTest {
                 .offering();
         assertTrue(told.withTls12());
         assertEquals(List.of("MLKEM1024", "X25519"), told.groups());
+    }
+
+    /**
+     * Verifies: [CLIENT Where settings come from] {@code channel_binding} named by none is {@code
+     * require} for SCRAM over TLS that {@code verify-ca} or {@code verify-full} verifies, else
+     * {@code prefer}; one named is taken whatever the connection; TURBOREL_TLS_ROOTS names the
+     * authorities trusted.
+     */
+    @Test
+    void theBindingFollowsTheModeAndTheRootsTheEnvironment() throws TurborelException {
+        Settings verified = Settings.resolveIn(Options.fromUri("turborel://ann@db"), environment());
+        assertEquals(ChannelBinding.REQUIRE, verified.bindingFor(true, true));
+        assertEquals(ChannelBinding.PREFER, verified.bindingFor(false, true), "a mechanism that binds nothing");
+        assertEquals(ChannelBinding.PREFER, verified.bindingFor(true, false), "not over TLS");
+        Settings unverified = Settings.resolveIn(Options.fromUri("turborel://ann@db/?tls_mode=require"), environment());
+        assertEquals(ChannelBinding.PREFER, unverified.bindingFor(true, true), "a weaker mode chosen knowingly");
+        Settings named =
+                Settings.resolveIn(Options.fromUri("turborel://ann@db/?channel_binding=disable"), environment());
+        assertEquals(ChannelBinding.DISABLE, named.bindingFor(true, true));
+        Settings rooted = Settings.resolveIn(
+                Options.fromUri("turborel://ann@db"), environment("TURBOREL_TLS_ROOTS", "/etc/turborel/ca.pem"));
+        assertEquals(Path.of("/etc/turborel/ca.pem"), rooted.tls().roots());
+        assertEquals("verify-full", TlsMode.VERIFY_FULL.word());
+    }
+
+    /**
+     * Verifies: [CLIENT TLS by mode] the default {@code verify-full} with no authority trusted
+     * refuses before connecting, saying why and what to do: name the authority by {@code tls_roots},
+     * or choose a weaker mode knowingly; settings of a Unix socket alone, which uses no TLS, trust
+     * none and are not refused for it.
+     */
+    @Test
+    void theDefaultRefusesWithNoAuthorityAndSaysWhatToDo() {
+        TurborelException refused = assertThrows(
+                TurborelException.class,
+                () -> Settings.resolveIn(Options.fromUri("turborel://ann@127.0.0.1:1"), environment())
+                        .connect());
+        String said = String.valueOf(refused.getMessage());
+        assertTrue(
+                said.startsWith("[DESIGN] no certificate authority is trusted, and tls_mode verify-full verifies"),
+                said);
+        assertTrue(said.contains("by tls_roots") && said.contains("choose a weaker tls_mode knowingly"), said);
+        TurborelException local = assertThrows(
+                TurborelException.class,
+                () -> Settings.resolveIn(Options.fromUri("turborel://ann@%2Fnowhere%2Fturborel.sock"), environment())
+                        .connect());
+        assertTrue(!String.valueOf(local.getMessage()).contains("authority"), local.getMessage());
     }
 }

@@ -91,6 +91,7 @@ public final class Options {
             Map.entry("TURBOREL_USER", USER),
             Map.entry("TURBOREL_PASSWORD", PASSWORD),
             Map.entry("TURBOREL_TLS_MODE", TLS_MODE),
+            Map.entry("TURBOREL_TLS_ROOTS", TLS_ROOTS),
             Map.entry("TURBOREL_APPLICATION_NAME", APPLICATION_NAME),
             Map.entry("TURBOREL_CONNECT_TIMEOUT", CONNECT_TIMEOUT),
             Map.entry("TURBOREL_SERVICE", SERVICE),

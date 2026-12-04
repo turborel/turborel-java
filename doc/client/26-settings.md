@@ -28,7 +28,8 @@ public final class Settings {
     public String user();
     public @Nullable String password();
     public TlsMode tlsMode();
-    public ChannelBinding channelBinding();
+    public @Nullable ChannelBinding channelBinding();
+    public ChannelBinding bindingFor(boolean binds, boolean overTls);
     public @Nullable String applicationName();
     public @Nullable Duration connectTimeout();
     public Path passfile();
@@ -132,8 +133,14 @@ It refuses, before connecting, a channel binding required that the
 settings cannot give: no password for SCRAM, or a connection not over
 TLS. It opens the connection over TLS as `tls_mode` says, `prefer`
 connecting again over plain TCP after a handshake that fails, and a
-local socket with none; proves the user by SCRAM-SHA-256 with the
-password, binding its channel as `channel_binding` says and keeping its
+local socket with none; `verify-full` by default, so settings that trust
+no authority are refused before connecting, saying to name one by
+`tls_roots` or TURBOREL_TLS_ROOTS or to choose a weaker mode knowingly,
+and a handshake that fails says what to do, unless only local sockets
+are named. It proves the user by SCRAM-SHA-256 with the password,
+binding its channel as `bindingFor` gives: `channel_binding` if named,
+else `require` over TLS that `verify-ca` or `verify-full` verifies, else
+`prefer`, and keeping its
 keys in `keyCache`; else by the certificate `tls_certificate` names,
 presented with `tls_key`; else by trust. A secret mechanism over plain
 TCP is refused before anything is sent. Credentials held in memory,

@@ -371,4 +371,46 @@ class LiveSettingsTest {
             assertEquals(LiveServer.OWNER, proved.authorization());
         }
     }
+
+    /**
+     * Verifies: [CLIENT TLS by mode] by default a connection verifies the server's certificate for
+     * its name, served where the settings trust its authority by {@code tls_roots}, SCRAM bound as
+     * the default {@code channel_binding} requires over TLS that verifies; refused, saying what to
+     * do, where they trust another authority, or where the server offers no TLS
+     * ([CLIENT Where settings come from]).
+     */
+    @Test
+    void theDefaultVerifiesAndARefusalSaysWhatToDo() throws TurborelException, IOException, InterruptedException {
+        Certificates run = LiveServer.get().certificates();
+        String at = "turborel://ann:" + URLEncoder.encode(LiveServer.PASSWORD, StandardCharsets.UTF_8) + "@" + AT
+                + "/?server_name=localhost&tls_roots=";
+        try (Connection verified = settings(at + encoded(run.authority())).connect()) {
+            assertTrue(verified.target() != null && verified.target().tls());
+            assertEquals(LiveServer.OWNER, verified.authorization());
+        }
+        Certificates other = Certificates.make(scratch.resolve("other"));
+        TurborelException untrusted = assertThrows(
+                TurborelException.class,
+                () -> settings(at + encoded(other.authority())).connect());
+        assertTrue(
+                String.valueOf(untrusted.getMessage()).contains("does not verify: trust the authority that signed it"),
+                untrusted.getMessage());
+        try (java.net.ServerSocket plain = new java.net.ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            Thread ends = new Thread(() -> {
+                try {
+                    com.turborel.jdbc.testing.Ending.end(plain.accept());
+                } catch (IOException ended) {
+                    // The test ended the server.
+                }
+            });
+            ends.start();
+            TurborelException none = assertThrows(
+                    TurborelException.class,
+                    () -> settings("turborel://ann@127.0.0.1:" + plain.getLocalPort() + "/?tls_roots="
+                                    + encoded(run.authority()))
+                            .connect());
+            assertTrue(String.valueOf(none.getMessage()).contains("the server offers no TLS here"), none.getMessage());
+            ends.join();
+        }
+    }
 }

@@ -78,7 +78,7 @@ public final class Handshake {
         } catch (IOException e) {
             closeQuietly(tcp);
             TurborelException failure =
-                    Broken.connection("[CLIENT Connecting] the TLS handshake failed: " + e.getMessage());
+                    Broken.connection("[CLIENT Connecting] the TLS handshake failed: " + e.getMessage() + advice(e));
             failure.initCause(e);
             throw failure;
         }
@@ -116,6 +116,35 @@ public final class Handshake {
         } catch (IllegalAccessException | InvocationTargetException none) {
             return null;
         }
+    }
+
+    /**
+     * What a client whose handshake failed by {@code e} may do, named as the settings name it, so
+     * the first connection the default {@code verify-full} refuses says how to go on (RULES.md
+     * D19), in Turborel's client's words: a certificate that does not verify is trusted by naming
+     * its authority, or a weaker mode chosen knowingly; a server that answers with no TLS, or ends
+     * the handshake unanswered, as one offering none does, is reached over plain TCP only by a mode
+     * chosen knowingly. Another failure has no advice.
+     */
+    static String advice(IOException e) {
+        for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+            if (cause instanceof java.security.cert.CertificateException
+                    || cause instanceof java.security.cert.CertPathValidatorException) {
+                return "; the server's certificate does not verify: trust the authority that signed it by tls_roots"
+                        + " (the turborel command's --tls FILE), or choose a weaker tls_mode knowingly (--tls-mode),"
+                        + " as require, which encrypts without verifying";
+            }
+        }
+        String said = String.valueOf(e.getMessage());
+        boolean unanswered = e instanceof java.io.EOFException
+                || e instanceof java.net.SocketException
+                || said.contains("Unsupported or unrecognized SSL message")
+                || said.contains("terminated the handshake");
+        if (unanswered) {
+            return "; the server offers no TLS here: offer it by the server's SERVER.TLS, or connect over plain TCP"
+                    + " knowingly, by tls_mode disable or prefer (the turborel command's --tls-mode)";
+        }
+        return "";
     }
 
     private static void closeQuietly(Socket socket) {

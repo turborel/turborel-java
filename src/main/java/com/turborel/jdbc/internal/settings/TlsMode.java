@@ -9,13 +9,13 @@ import com.turborel.jdbc.TurborelException;
 public enum TlsMode {
     /** Never: plain TCP. */
     DISABLE,
-    /** TLS if the server takes it, else plain TCP; its certificate not checked. The default. */
+    /** TLS if the server takes it, else plain TCP; its certificate not checked. */
     PREFER,
     /** TLS or no connection; the server's certificate not checked. */
     REQUIRE,
     /** TLS, the server's certificate signed by an authority trusted, its name not checked. */
     VERIFY_CA,
-    /** TLS, the server's certificate signed by an authority trusted and of the server's name. */
+    /** TLS, the server's certificate signed by an authority trusted and of the server's name. The default. */
     VERIFY_FULL;
 
     /**
@@ -37,5 +37,14 @@ public enum TlsMode {
      */
     public boolean verifies() {
         return this == VERIFY_CA || this == VERIFY_FULL;
+    }
+
+    /**
+     * The mode's word, as the setting {@code tls_mode} writes it.
+     *
+     * @return the word
+     */
+    public String word() {
+        return name().toLowerCase(java.util.Locale.ROOT).replace('_', '-');
     }
 }

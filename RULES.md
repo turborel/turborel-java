@@ -61,6 +61,7 @@ Each is told in full in [§7](#7-the-decisions).
 | D16 | `close` rolls back a transaction open before it sends Terminate; `abort` only drops the connection |
 | D17 | A certificate and key held in memory are `TurborelCredentials`, which a `TurborelDataSource` presents |
 | D18 | The key exchange groups are chosen where the JDK can, from JDK 20; before it, only the default list is taken |
+| D19 | TLS verifies by default, `verify-full`, SCRAM bound by default over TLS that verifies, and a refusal says what to do |
 
 ---
 
@@ -662,6 +663,26 @@ Turborel does, in another case. JDK 17 to 19 offer their own groups, so
 there the default list is taken and any other refused with 08001, as the
 driver cannot keep it. The ML-KEM groups are offered only by a JDK that
 has them. TLS 1.3 alone is taken unless `tls_least_version` is 1.2.
+
+#### D19. TLS verifies by default, `verify-full`, SCRAM bound by default over TLS that verifies, and a refusal says what to do
+
+Turborel's client verifies a server's certificate for its name unless
+told otherwise, and the drivers switch with it (its turborel#105). So
+`tls_mode` is `verify-full` by default, and a Unix socket or a named
+pipe, which only its machine reaches, uses no TLS whatever the mode, so
+settings of such alone trust no authority and are not refused for it.
+`channel_binding` named by none is `require` for SCRAM over TLS that
+`verify-ca` or `verify-full` verifies, as nothing in the middle then
+holds the server's certificate, and `prefer` elsewhere, a weaker mode
+having been chosen knowingly (`Settings.bindingFor`, as
+`Settings::binding_for`). TURBOREL_TLS_ROOTS gives `tls_roots`. A
+refusal the default makes says why and what to do, in turborel-client's
+words: no authority trusted, name it by `tls_roots`, the platform's by
+`tls_system_roots`, or a weaker mode knowingly; a certificate that does
+not verify, trust its authority or choose a weaker mode; a server that
+offers no TLS, offer it or connect over plain TCP knowingly. The
+low-level `Scram` mechanism a program makes itself still binds as
+`PREFER` unless told, as turborel-client's does.
 
 ---
 

@@ -93,8 +93,10 @@ in [Running Queries](03-queries.md).
 
 A tool that takes a JDBC driver as a jar, DBeaver and DataGrip among
 them, is given the jar, the driver's class, `com.turborel.jdbc.Driver`,
-and a URL, `jdbc:turborel://host:port/`, the user and password as the
-tool asks for them. The tool loads the jar in a class loader of its own,
+and a URL, `jdbc:turborel://host:port/?tls_roots=ca.pem`, the user and
+password as the tool asks for them: by default the driver verifies the
+server's certificate, so the URL names the authority that signed it, or
+a weaker `tls_mode` knowingly. The tool loads the jar in a class loader of its own,
 and lists schemas, tables, columns, keys, indexes and routines from the
 driver's `DatabaseMetaData`, each column of the type it was declared
 with ([DatabaseMetaData](../client/05-api-database-metadata.md)).

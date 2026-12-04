@@ -547,4 +547,23 @@ class TlsTest {
         java.security.KeyPair dh = KeyPairGenerator.getInstance("DH").generateKeyPair();
         assertFalse(Keys.pair(dh.getPrivate(), dh.getPublic()), "an algorithm no certificate signs by");
     }
+
+    /**
+     * Verifies: [CLIENT TLS by mode] a handshake that failed says what to do: a certificate that
+     * does not verify, trust its authority by {@code tls_roots} or choose a weaker mode knowingly; a
+     * server that answered with no TLS or ended the handshake, connect over plain TCP knowingly;
+     * another failure, nothing more.
+     */
+    @Test
+    void aFailedHandshakeSaysWhatToDo() {
+        javax.net.ssl.SSLHandshakeException certificate =
+                new javax.net.ssl.SSLHandshakeException("PKIX path building failed");
+        certificate.initCause(new java.security.cert.CertificateException("no path"));
+        assertTrue(Handshake.advice(certificate)
+                .contains("does not verify: trust the authority that signed it by tls_roots"));
+        assertTrue(Handshake.advice(new java.io.EOFException()).contains("the server offers no TLS here"));
+        assertTrue(Handshake.advice(new javax.net.ssl.SSLException("Unsupported or unrecognized SSL message"))
+                .contains("tls_mode disable or prefer"));
+        assertEquals("", Handshake.advice(new javax.net.ssl.SSLHandshakeException("no cipher suites in common")));
+    }
 }

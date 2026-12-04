@@ -38,13 +38,23 @@ final class Modes {
         return switch (mode) {
             case DISABLE -> null;
             case PREFER, REQUIRE -> TlsConfig.unchecked(identity(files, held));
-            case VERIFY_CA -> TlsConfig.of(trusted(files), identity(files, held), false);
-            case VERIFY_FULL -> TlsConfig.of(trusted(files), identity(files, held), true);
+            case VERIFY_CA -> TlsConfig.of(trusted(files, mode), identity(files, held), false);
+            case VERIFY_FULL -> TlsConfig.of(trusted(files, mode), identity(files, held), true);
         };
     }
 
-    /** The authorities {@code files} trust. */
-    private static KeyStore trusted(TlsFiles files) throws TurborelException {
+    /**
+     * The authorities {@code files} trust; none named, a refusal that says how to go on, as the
+     * default {@code verify-full} refuses one (RULES.md D19), in Turborel's client's words.
+     */
+    private static KeyStore trusted(TlsFiles files, TlsMode mode) throws TurborelException {
+        if (files.roots() == null && !files.systemRoots()) {
+            throw Broken.connection("[DESIGN] no certificate authority is trusted, and tls_mode " + mode.word()
+                    + " verifies the server's certificate: name the PEM file of the authority that signed it by"
+                    + " tls_roots (the turborel command's --tls FILE), or trust the platform's by tls_system_roots"
+                    + " (--tls-system-roots), or choose a weaker tls_mode knowingly (--tls-mode), as require, which"
+                    + " encrypts without verifying, or disable, which is plain TCP");
+        }
         return Roots.of(files.roots(), files.systemRoots(), System::getenv);
     }
 

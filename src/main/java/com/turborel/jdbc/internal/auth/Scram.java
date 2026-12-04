@@ -129,7 +129,10 @@ public final class Scram implements Mechanism {
 
     private Octets prove(ScramClient begun, byte[] serverFirst) throws TurborelException {
         if (binding == ChannelBinding.REQUIRE && !begun.bound()) {
-            throw ScramClient.refused("channel binding is required, and this connection is not bound");
+            throw ScramClient.refused(
+                    "channel binding is required, and this connection is not bound: TLS alone binds one,"
+                            + " TLS 1.2 only by a certificate that defines a binding, and channel_binding prefer takes it unbound,"
+                            + " chosen knowingly");
         }
         ScramClient.ServerFirst first = begun.read(serverFirst);
         Derived keys = cache == null

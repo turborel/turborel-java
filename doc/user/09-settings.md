@@ -189,12 +189,12 @@ database's owner alone. `Role.of` gives the role a connection's session
 sees.
 
 ```java
-try (Connection conn = Settings.fromUri("turborel://ann@127.0.0.1:17434/?target=read-write").connect()) {
+try (Connection conn = Settings.fromUri("turborel://ann@127.0.0.1:17434/?target=read-write&tls_mode=disable").connect()) {
     System.out.println(Role.of(conn).describe());
     conn.terminate();
 }
 try {
-    Settings.fromUri("turborel://ann@127.0.0.1:17434,localhost:17434/?target=read-only").connect();
+    Settings.fromUri("turborel://ann@127.0.0.1:17434,localhost:17434/?target=read-only&tls_mode=disable").connect();
 } catch (TurborelException e) {
     System.out.println(e.getSQLState() + ": " + e.getMessage());
 }
@@ -222,11 +222,18 @@ named pipe, which only its machine reaches, uses none.
 | `verify-ca` | Always | Signed by an authority trusted |
 | `verify-full` | Always | Signed by an authority trusted, and of the server's name |
 
-`prefer`, the default, and `require` keep a connection from being
-overheard, not from a server in the middle; `verify-full` keeps both.
-`verify-ca` and `verify-full` need the authorities trusted:
-`tls_roots`, a PEM file of them, or `tls_system_roots=true`, the
-platform's. The name checked is `server_name`, else the host's. Under
+`verify-full` is the default. `prefer` and `require` keep a connection
+from being overheard, not from a server in the middle; `verify-full`
+keeps both. `verify-ca` and `verify-full` need the authorities trusted:
+`tls_roots`, a PEM file of them, or TURBOREL_TLS_ROOTS, or
+`tls_system_roots=true`, the platform's. So by default a connection
+refuses a server whose certificate does not verify for its name, and
+one that offers no TLS, and each refusal says why and what to do: trust
+the server's authority by `tls_roots`, or name a weaker mode knowingly.
+A test, or a server on a network its operator trusts, names `disable`,
+`prefer` or `require`. `turboreld --dir DB tls init` gives a server a
+certificate the default verifies. Settings of a Unix socket or a named
+pipe alone use no TLS and trust no authority. The name checked is `server_name`, else the host's. Under
 `prefer`, a server reached whose TLS handshake fails is connected to
 again over plain TCP; one that cannot be reached is not tried twice.
 `tls_certificate` and `tls_key` name the client's certificate and key,

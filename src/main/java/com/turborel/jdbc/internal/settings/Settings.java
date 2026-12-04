@@ -57,7 +57,7 @@ public final class Settings {
     private final String user;
     private final @Nullable String password;
     private final TlsMode tlsMode;
-    private final ChannelBinding channelBinding;
+    private final @Nullable ChannelBinding channelBinding;
     private final @Nullable String applicationName;
     private final @Nullable Duration connectTimeout;
     private final Path passfile;
@@ -93,9 +93,8 @@ public final class Settings {
         hosts = hosts(host == null ? DEFAULT_HOST : host, port == null ? "" : port);
         user = named;
         password = options.get(Options.PASSWORD);
-        tlsMode = mode == null ? TlsMode.PREFER : TlsMode.parse(Options.TLS_MODE, mode);
-        channelBinding =
-                binding == null ? ChannelBinding.PREFER : Words.channelBinding(Options.CHANNEL_BINDING, binding);
+        tlsMode = mode == null ? TlsMode.VERIFY_FULL : TlsMode.parse(Options.TLS_MODE, mode);
+        channelBinding = binding == null ? null : Words.channelBinding(Options.CHANNEL_BINDING, binding);
         applicationName = options.get(Options.APPLICATION_NAME);
         connectTimeout = timeout == null ? Timeouts.CONNECT_WITHIN : seconds(Options.CONNECT_TIMEOUT, timeout);
         passfile = file == null ? atHome(DEFAULT_PASSFILE) : file;
@@ -198,12 +197,31 @@ public final class Settings {
     }
 
     /**
-     * Whether SCRAM binds its channel.
+     * Whether SCRAM binds its channel, as the settings name it.
      *
+     * @return the binding named, or none for {@link #bindingFor}'s default
+     */
+    public @Nullable ChannelBinding channelBinding() {
+        return channelBinding;
+    }
+
+    /**
+     * The channel binding of a connection whose mechanism binds one if {@code binds}, over TLS if
+     * {@code overTls}: the one the settings name; else {@code require} where a mechanism that binds
+     * runs over TLS whose certificate the mode verifies, as nothing in the middle can then hold the
+     * server's certificate, so a binding refused there is a server in the middle refused; else
+     * {@code prefer}, a weaker mode having been chosen knowingly. As Turborel's {@code
+     * Settings::binding_for}.
+     *
+     * @param binds whether the mechanism binds a channel, as SCRAM does
+     * @param overTls whether the connection is over TLS
      * @return the binding
      */
-    public ChannelBinding channelBinding() {
-        return channelBinding;
+    public ChannelBinding bindingFor(boolean binds, boolean overTls) {
+        if (channelBinding != null) {
+            return channelBinding;
+        }
+        return binds && overTls && tlsMode.verifies() ? ChannelBinding.REQUIRE : ChannelBinding.PREFER;
     }
 
     /**

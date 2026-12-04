@@ -93,7 +93,8 @@ final class Failover {
         if (settings.loadBalance() == LoadBalance.RANDOM) {
             shuffle(hosts, seed());
         }
-        TlsConfig tls = Modes.config(settings.tlsMode(), settings.tls(), settings.credentials());
+        boolean overTcp = hosts.stream().anyMatch(h -> h instanceof Host.Tcp);
+        TlsConfig tls = overTcp ? Modes.config(settings.tlsMode(), settings.tls(), settings.credentials()) : null;
         tls = tls == null ? null : tls.offering(settings.offering());
         List<String> at = new ArrayList<>();
         List<TurborelException> tried = new ArrayList<>();
@@ -155,8 +156,8 @@ final class Failover {
      * cannot bind one to {@code target}: a connection not over TLS, or no password for SCRAM.
      */
     private static void bindable(Settings settings, Host host, Target target) throws TurborelException {
-        if (settings.channelBinding() == ChannelBinding.REQUIRE
-                && !(settings.passwordFor(host) != null && target.tls())) {
+        boolean binds = settings.passwordFor(host) != null;
+        if (settings.bindingFor(binds, target.tls()) == ChannelBinding.REQUIRE && !(binds && target.tls())) {
             throw new TurborelException(
                     Broken.SQLCODE,
                     Invalid.INVALID_AUTHORIZATION,
@@ -164,11 +165,12 @@ final class Failover {
         }
     }
 
-    /** What proves the user at {@code host}. */
-    private static Mechanism proof(Settings settings, Host host) {
+    /** What proves the user at {@code host}, over {@code target}. */
+    private static Mechanism proof(Settings settings, Host host, Target target) {
         String password = settings.passwordFor(host);
         if (password != null) {
-            return new Scram(password).channelBinding(settings.channelBinding()).withCache(settings.keyCache());
+            ChannelBinding binding = settings.bindingFor(true, target.tls());
+            return new Scram(password).channelBinding(binding).withCache(settings.keyCache());
         }
         boolean presents = settings.credentials() != null || settings.tls().certificate() != null;
         return presents ? new Certificate() : new Trust();
@@ -190,7 +192,7 @@ final class Failover {
             reached.opened().duplex().close();
             throw refused;
         }
-        Login login = new Login(settings.user(), proof(settings, host));
+        Login login = new Login(settings.user(), proof(settings, host, reached.target()));
         Connection connection = Connect.over(reached.target(), reached.opened(), login, timeouts, offer(settings));
         try {
             ofRole(settings, connection);

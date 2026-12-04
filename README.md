@@ -24,7 +24,8 @@ version 1, which it speaks itself, in Java alone, with no native code and no lib
 Its standard interface is JDBC 4.3, as the JPMS module `com.turborel.jdbc`. Beneath it is a low-level
 client built to do all that Turborel's own client library,
 turborel-client, does: TCP, Unix sockets and Windows named pipes, TLS
-1.3 with its key exchange groups chosen, a client certificate from a
+1.3, the server's certificate verified by default, with its key exchange
+groups chosen, a client certificate from a
 file or held in memory, SCRAM-SHA-256 and SCRAM-SHA-256-PLUS, the
 database and role a connection names, prepared statements and cursors,
 large objects, bulk copy (by column, where the server grants it), import and export, settings from a URI, the
