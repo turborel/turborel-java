@@ -112,6 +112,9 @@ class SampleFramesTest {
         r.put("ping", new Request.Ping());
         r.put("reset", new Request.Reset());
         r.put("change-user", new Request.ChangeUser("BOB", "password", text("secret")));
+        r.put("change-user-role", new Request.ChangeUser("BOB", "password", text("secret"), "CLERK"));
+        r.put("hello-database", new Request.Hello("ANN", "trust", NONE, List.of(), List.of(), "SALES", null));
+        r.put("hello-role", new Request.Hello("ANN", "trust", NONE, List.of(), List.of(), null, "CLERK"));
         r.put("copy-in", new Request.CopyIn("S.T", List.of("ID", "NAME"), true));
         r.put("copy-in-every-column", new Request.CopyIn("T", List.of(), false));
         r.put(
@@ -136,13 +139,14 @@ class SampleFramesTest {
                 new DebugRequest.Break(Debugging.Kind.PROCEDURE, new TypeName("ANN", "RAISE_PAY"), 4, "PCT > 5"));
         r.put("debug-clear", new DebugRequest.Clear(1));
         r.put("debug-breakpoints", new DebugRequest.Breakpoints());
-        r.put("debug-resume", new DebugRequest.Resume(Debugging.Action.OVER));
+        r.put("debug-resume", new DebugRequest.Resume(1, Debugging.Action.OVER));
+        r.put("debug-text", new DebugRequest.Text(Debugging.Kind.PROCEDURE, new TypeName("ANN", "RAISE_PAY")));
         r.put("debug-interrupt", new DebugRequest.Interrupt());
         r.put("debug-stack", new DebugRequest.Stack());
     }
 
     /**
-     * Verifies: [PROTOCOL Sample frames] every line of the file, at 45cb0d7f, is read as the page
+     * Verifies: [PROTOCOL Sample frames] every line of the file, at 3a07189e, is read as the page
      * lays it out: five fields apart by one tab, a direction of client or server, a name unique
      * in the file, needs of - or capabilities the protocol names, the whole frame in upper-case
      * hexadecimal, its header's length its body's, and a meaning; every request and reply kind is
@@ -151,7 +155,7 @@ class SampleFramesTest {
     @Test
     void everyLineIsAsThePageLaysItOut() throws TurborelException {
         List<String[]> lines = SampleFrames.lines();
-        assertTrue(lines.size() >= 140, "167 frames at 45cb0d7f");
+        assertTrue(lines.size() >= 140, "173 frames at 3a07189e");
         Set<String> names = new HashSet<>();
         Set<String> kinds = new HashSet<>();
         for (String[] f : lines) {

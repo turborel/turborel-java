@@ -145,7 +145,7 @@ public final class Connection implements AutoCloseable {
     /** Sends Hello, then answers each Challenge until Ready, as [PROTOCOL Opening a connection]. */
     private void logIn(String user, Mechanism mechanism, Offer offer) throws TurborelException {
         String name = mechanism.name();
-        send(new Request.Hello(user, name, mechanism.initial(), offer.capabilities(), offer.attributes()));
+        Refusal.hello(this, new Request.Hello(user, name, mechanism.initial(), offer));
         while (true) {
             Reply reply = receive();
             if (reply instanceof Reply.Challenge challenge) {
@@ -210,7 +210,7 @@ public final class Connection implements AutoCloseable {
     }
 
     /**
-     * The server's product, version and codename, as {@code turborel 0.0.0 (alpha)}.
+     * The server's product and version, as {@code turborel 0.1.0}.
      *
      * @return the server
      */
@@ -538,8 +538,7 @@ public final class Connection implements AutoCloseable {
 
     /**
      * The server's next reply, as {@link #receive()} gives it, of a request answered by that one
-     * reply after any Notice and Status, as a Describe of a cursor is by a Description no rows
-     * follow: a value it holds the client cannot take fails the request, nothing more read past.
+     * reply, as a Describe of a cursor: a value it cannot take fails it, nothing read past.
      *
      * @return the reply
      * @throws TurborelException a connection failure, which loses the connection; a value's own

@@ -131,13 +131,34 @@ public final class Debugger {
     }
 
     /**
-     * Lets the paused target go on: a step into, over or out, or to a breakpoint.
+     * Lets the paused target go on from the pause of {@code pause}: a step into, over or out, or
+     * to a breakpoint.
      *
+     * @param pause the pause's number, as its Event or {@link #stack} gives it
      * @param action how
-     * @throws TurborelException SQLSTATE TBD01 of a target not paused
+     * @throws TurborelException SQLSTATE TBD01 of a target not paused, of another pause, or of a
+     *     pause resumed already
      */
-    public void resume(Debugging.Action action) throws TurborelException {
-        done(new DebugRequest.Resume(action));
+    public void resume(long pause, Debugging.Action action) throws TurborelException {
+        done(new DebugRequest.Resume(pause, action));
+    }
+
+    /**
+     * The whole text of a procedure's, a function's or a trigger's definition, which a
+     * breakpoint's line and a frame's place count in.
+     *
+     * @param kind the routine's kind
+     * @param routine its specific name, or its name if one routine of that kind has it, or the
+     *     trigger's; an empty schema is this session's default schema
+     * @return its specific name and text
+     * @throws TurborelException SQLSTATE 42000 (SQLCODE -104) of a routine the user may not debug;
+     *     TBD01 if this connection debugs none
+     */
+    public Debugging.Answer.Text text(Debugging.Kind kind, TypeName routine) throws TurborelException {
+        if (answered(new DebugRequest.Text(kind, routine)) instanceof Debugging.Answer.Text text) {
+            return text;
+        }
+        throw none("text");
     }
 
     /**

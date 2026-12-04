@@ -26,7 +26,8 @@ public interface TurborelDebugger {
     record Cursor(String name, boolean open, String query) {}
     record Frame(Origin origin, boolean visible, Long place, Long line, Long column,
             List<Variable> parameters, List<Variable> variables, List<Cursor> cursors) {}
-    record Pause(Long breakpoint, List<Frame> frames) {}
+    record Pause(long number, Long breakpoint, String failed, List<Frame> frames) {}
+    record Text(Routine routine, String text) {}
     sealed interface Event {
         record Paused(Pause pause) implements Event {}
         record TimedOut() implements Event {}
@@ -42,7 +43,8 @@ public interface TurborelDebugger {
     List<Breakpoint> breakpoints() throws SQLException;
     Event waitForEvent(Duration timeout) throws SQLException;        // or null
     Pause stack() throws SQLException;                                // or null
-    void resume(Step step) throws SQLException;
+    void resume(long pause, Step step) throws SQLException;
+    Text text(RoutineKind kind, Routine routine) throws SQLException;
     void interrupt() throws SQLException;
 }
 ```
@@ -66,19 +68,21 @@ INFORMATION_SCHEMA.CONNECTIONS shows it, and the debugger's `attach`
 makes it the debugger of the session of the connection of that ID: one
 of the same user, unless the user is the database's owner or holds the
 role MONITOR. `detach` ends the debugging; its breakpoints go, and its
-target, if paused, goes on. The server lets the debugger go once the
-wait for its next event under way ends, so a session attached again at
-once may still have it, and refuse the new one.
+target, if paused, goes on, before `detach` returns, so another
+connection may attach at once. After an end the debugger heard,
+`detach` succeeds once.
 
 **Breakpoints.** `setBreakpoint` sets one at a line, from 1, of the text
 of a procedure, a function or a trigger, named by its specific name, or
 by its name if one routine of that kind has it; an empty schema is the
 debugger's session's default schema. Its condition, a search condition
 over the frame's parameters and variables, or none, pauses only where
-it is true. The server judges it in a session of the debugger's user,
-as the debugger's connection waits between requests, and the target
-waits at the breakpoint until it is judged: a pause timeout too short
-for that ends such a wait as a timeout. The breakpoint set names its routine by its specific name.
+it is true. The target judges it where the breakpoint is hit, so a
+false one pauses nothing and tells nothing. One that cannot be judged
+pauses all the same, and the pause's `failed` gives the error, its
+SQLCODE and SQLSTATE first. The breakpoint set names its routine by its
+specific name. `text` gives a routine's or a trigger's whole definition,
+which its lines and a frame's place count in.
 `clearBreakpoint` clears one, and `breakpoints` lists them in the order
 they were set. The debugger pauses in, and sees into, only the routines
 its user owns or holds DEBUG on.
@@ -90,7 +94,8 @@ having paused longer than DEBUGGER.PAUSE_TIMEOUT_MS and gone on by
 itself; a cancel of its statement while it was paused; or its end, the
 debugger then detached. An event the server sends while the debugger's
 connection reads another reply is kept until `waitForEvent` takes it.
-A pause gives the call stack, the outermost frame first. Each frame
+A pause has a number, the target's pauses counting from 1, and gives
+the call stack, the outermost frame first. Each frame
 names its routine by its specific name and its name, none of a statement
 run directly; gives its place in characters from the beginning of the
 routine's text, its line and column from 1; and its parameters, a
@@ -99,11 +104,14 @@ as SQL writes it and a value as `getObject` gives one, and its cursors.
 A frame the debugger may not see into is not visible, and gives its
 origin alone. `stack` gives the pause again, none if the target runs.
 
-**Going on.** `resume` lets the paused target go on: `INTO` to its next
+**Going on.** `resume` lets the target go on from the pause of that
+number: `INTO` to its next
 statement in whatever frame, `OVER` to the next of this frame or one it
 returns to, `OUT` to the next of the frame this one returns to,
-`CONTINUE` to a breakpoint. `interrupt` pauses the running target at its
-next statement.
+`CONTINUE` to a breakpoint. A resume of another pause, or a second of
+one, is refused, so a resume meant for a pause that timed out never
+lets the next go. `interrupt` pauses the running target at its next
+statement.
 
 ## ERRORS
 
@@ -111,8 +119,8 @@ next statement.
 |---|---|---|
 | -919 | 08006 | `debugger` not granted, refused before anything is sent, the connection kept; a timeout given to `waitForEvent` of a connection over a stream the program gave |
 | | 08003 | `attach` of an ID not served, or of a connection the user may not see |
-| -104 | 42000 | A breakpoint in a routine the user may not debug, as a `SQLSyntaxErrorException` |
-| -910 | TBD01 | An action the target's state does not allow: `resume` of a target not paused, a second `attach`, an `attach` of a session another debugger has, or any request but `id` and `attach` of a debugger attached to none |
+| -104 | 42000 | A breakpoint in, or `text` of, a routine the user may not debug, as a `SQLSyntaxErrorException` |
+| -910 | TBD01 | An action the target's state does not allow: `resume` of a target not paused, of another pause or of one resumed already, a second `attach`, an `attach` of a session another debugger has, or any request but `id` and `attach` of a debugger attached to none |
 
 Each refusal keeps the session.
 
@@ -129,10 +137,11 @@ debugger.setBreakpoint(TurborelDebugger.RoutineKind.PROCEDURE, new TurborelDebug
 if (debugger.waitForEvent(Duration.ofSeconds(10)) instanceof TurborelDebugger.Event.Paused paused) {
     TurborelDebugger.Frame top = paused.pause().frames().get(paused.pause().frames().size() - 1);
     System.out.println(top.origin().name().name() + " line " + top.line() + ", " + top.parameters());
-    debugger.resume(TurborelDebugger.Step.OVER);
+    debugger.resume(paused.pause().number(), TurborelDebugger.Step.OVER);
 }
-System.out.println(((TurborelDebugger.Event.Paused) debugger.waitForEvent(Duration.ofSeconds(10))).pause().frames().get(0).line());
-debugger.resume(TurborelDebugger.Step.CONTINUE);
+TurborelDebugger.Pause next = ((TurborelDebugger.Event.Paused) debugger.waitForEvent(Duration.ofSeconds(10))).pause();
+System.out.println(next.frames().get(0).line());
+debugger.resume(next.number(), TurborelDebugger.Step.CONTINUE);
 debugger.detach();
 ```
 

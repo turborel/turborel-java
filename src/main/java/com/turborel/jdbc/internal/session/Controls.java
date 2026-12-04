@@ -9,6 +9,7 @@ import com.turborel.jdbc.internal.codec.Request;
 import com.turborel.jdbc.internal.codec.Value;
 import java.util.ArrayList;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * What a connection asks of its session beyond statements, as the server granted it ([CLIENT
@@ -63,8 +64,25 @@ public final class Controls {
      *     failure: {@code change-user} not granted, or the server gone
      */
     public void changeUser(String user, Mechanism mechanism) throws TurborelException {
+        changeUser(user, mechanism, null);
+    }
+
+    /**
+     * The connection authenticated again as {@link #changeUser(String, Mechanism)} does, its new
+     * session setting {@code role} as it begins, in place of the new user's default role, as Hello
+     * sets one, and a Reset after sets it again ([PROTOCOL ChangeUser 'U']).
+     *
+     * @param user the user, read as an identifier
+     * @param mechanism what proves the user
+     * @param role the role, read as an identifier, or none for the new user's default role
+     * @throws TurborelException the server's refusal, as SQLSTATE 0P000 of a role not granted, which
+     *     closes the connection; a connection failure: {@code change-user}, or {@code role} for a
+     *     role named, not granted, or the server gone
+     */
+    public void changeUser(String user, Mechanism mechanism, @Nullable String role) throws TurborelException {
         connection.needs(false, Capability.CHANGE_USER);
-        connection.send(new Request.ChangeUser(user, mechanism.name(), mechanism.initial()));
+        connection.needs(role == null, Capability.ROLE);
+        connection.send(new Request.ChangeUser(user, mechanism.name(), mechanism.initial(), role));
         while (true) {
             Reply reply = connection.receive();
             if (reply instanceof Reply.Challenge challenge) {

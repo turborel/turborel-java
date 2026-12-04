@@ -1,7 +1,7 @@
 # The headings of Turborel's documents a citation may name (RULES.md D6,
-# R-TRACE-2), copied from Turborel's main at 45cb0d7f, as printed: PROTOCOL
-# for doc/client/05-protocol.md, CLIENT for doc/client/02-library.md and
-# doc/client/02-library-connections.md. A change of commit changes
+# R-TRACE-2), copied from Turborel's main at 3a07189e, as printed: PROTOCOL
+# for doc/client/05-protocol.md, CLIENT for doc/client/03-library.md and
+# doc/client/04-library-connections.md. A change of commit changes
 # CONFORMANCE.md's in the same commit.
 PROTOCOL The Native Protocol
 PROTOCOL Frames
@@ -13,6 +13,8 @@ PROTOCOL JSON values
 PROTOCOL Composite fields
 PROTOCOL The tail
 PROTOCOL Opening a connection
+PROTOCOL A refusal before Hello
+PROTOCOL A refusal not to be retried
 PROTOCOL Mechanisms
 PROTOCOL Capabilities
 PROTOCOL Requests
@@ -56,6 +58,7 @@ PROTOCOL Conversations
 PROTOCOL Errors and notices
 PROTOCOL Sample frames
 PROTOCOL A worked example
+PROTOCOL See also
 CLIENT The Client Library
 CLIENT Connecting
 CLIENT Timeouts
@@ -71,7 +74,8 @@ CLIENT Controlling the session
 CLIENT Debugging routines
 CLIENT Copying and exporting
 CLIENT The SQL-agent
-CLIENT Settings, Pipelines and Pools
+CLIENT See also
+CLIENT Connection Settings, Pipelines and Pools
 CLIENT Connecting by settings
 CLIENT Where settings come from
 CLIENT The connection URI
@@ -79,6 +83,10 @@ CLIENT The service file
 CLIENT The password file
 CLIENT Several servers
 CLIENT TLS by mode
+CLIENT Versions and key exchange
+CLIENT A certificate held in memory
+CLIENT What the certificate says
+CLIENT Replacing credentials
 CLIENT Pipelines
 CLIENT Pools
 CLIENT The SCRAM key cache

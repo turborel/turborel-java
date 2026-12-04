@@ -101,7 +101,8 @@ class SettingsTest {
     }
 
     /**
-     * Verifies: [CLIENT The connection URI] a URI of another scheme, of a path, of a key that names
+     * Verifies: [CLIENT The connection URI] a URI of another scheme, of a path of two segments, of a
+     * key that names
      * no setting, of a pair without {@code =}, of a {@code %} not followed by two hexadecimal
      * digits, or not UTF-8 once decoded, is refused (SQLSTATE 08001); so is a word no setting
      * takes, a port that is no number, and no user.
@@ -110,7 +111,7 @@ class SettingsTest {
     void aMalformedUriOrSettingIsRefused() {
         for (String uri : List.of(
                 "other://a@b",
-                "turborel://a@b/db",
+                "turborel://a@b/db/more",
                 "turborel://a@b/?colour=red",
                 "turborel://a@b/?tls_mode",
                 "turborel://a%4@b",
@@ -123,6 +124,10 @@ class SettingsTest {
                 "turborel://a@b/?tls_mode=always",
                 "turborel://a@b:port",
                 "turborel://a@b/?connect_timeout=-1",
+                "turborel://a@b/?tls_least_version=1.1",
+                "turborel://a@b/?tls_key_exchange=",
+                "turborel://a@b/?tls_key_exchange=X25519,NOPE",
+                "turborel://a@b/?tls_key_exchange=x25519,X25519",
                 "turborel://b")) {
             assertEquals(
                     "08001",
@@ -398,5 +403,56 @@ class SettingsTest {
                 List.of(new Host.Tcp("h", 7)),
                 resolved(Options.HOST, "\u00a0h\u00a0", Options.PORT, "\u20077").hosts());
         assertEquals("08001", refused(assertThrows(TurborelException.class, () -> new Options().set("colour", "red"))));
+    }
+
+    /**
+     * Verifies: [CLIENT The connection URI] its path names the database, percent-decoded, read by
+     * the server as an identifier; empty, or {@code /} alone, names none; the settings {@code
+     * database} and {@code role}, and TURBOREL_DATABASE and TURBOREL_ROLE, give them too
+     * ([CLIENT Where settings come from]).
+     */
+    @Test
+    void thePathNamesTheDatabaseAndSettingsTheRole() throws TurborelException {
+        assertEquals(
+                "sales",
+                Settings.resolveIn(Options.fromUri("turborel://ann@h/sales"), environment())
+                        .database());
+        assertEquals(
+                "\"Hr\"",
+                Settings.resolveIn(Options.fromUri("turborel://ann@h/%22Hr%22"), environment())
+                        .database());
+        assertNull(Settings.resolveIn(Options.fromUri("turborel://ann@h/"), environment())
+                .database());
+        assertNull(Settings.resolveIn(Options.fromUri("turborel://ann@h"), environment())
+                .database());
+        Settings named = Settings.resolveIn(Options.fromUri("turborel://ann@h/?role=clerk&database=hr"), environment());
+        assertEquals("clerk", named.role());
+        assertEquals("hr", named.database());
+        Settings env = Settings.resolveIn(
+                Options.fromUri("turborel://ann@h"),
+                environment("TURBOREL_DATABASE", "sales", "TURBOREL_ROLE", "auditor"));
+        assertEquals("sales", env.database());
+        assertEquals("auditor", env.role());
+        assertNull(env.credentials());
+    }
+
+    /**
+     * Verifies: [CLIENT Versions and key exchange] TLS 1.3 alone and the groups X25519MLKEM768,
+     * X25519, SECP256R1 and SECP384R1 by default; {@code tls_least_version} 1.2 takes TLS 1.2 too;
+     * {@code tls_key_exchange} names the groups in its order, in any case.
+     */
+    @Test
+    void theVersionsAndGroupsAreRead() throws TurborelException {
+        com.turborel.jdbc.internal.tls.Offering plain = Settings.resolveIn(
+                        Options.fromUri("turborel://ann@h"), environment())
+                .offering();
+        assertEquals(com.turborel.jdbc.internal.tls.Offering.DEFAULT, plain);
+        assertEquals(List.of("X25519MLKEM768", "X25519", "SECP256R1", "SECP384R1"), plain.groups());
+        com.turborel.jdbc.internal.tls.Offering told = Settings.resolveIn(
+                        Options.fromUri("turborel://ann@h/?tls_least_version=1.2&tls_key_exchange=mlkem1024,%20x25519"),
+                        environment())
+                .offering();
+        assertTrue(told.withTls12());
+        assertEquals(List.of("MLKEM1024", "X25519"), told.groups());
     }
 }

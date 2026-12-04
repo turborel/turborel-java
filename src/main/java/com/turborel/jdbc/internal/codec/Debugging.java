@@ -182,14 +182,23 @@ public final class Debugging {
     /**
      * A target paused, and its call stack.
      *
+     * @param number its number, of the target's pauses from 1, which a resume names
      * @param breakpoint the breakpoint it paused at, or none of the end of a step
+     * @param failed the error of a breakpoint's condition that could not be judged, its SQLCODE and
+     *     SQLSTATE first, or none
      * @param frames its frames, the outermost first
      */
-    public record Paused(@Nullable Long breakpoint, List<Frame> frames) {
+    public record Paused(
+            long number,
+            @Nullable Long breakpoint,
+            @Nullable String failed,
+            List<Frame> frames) {
         /**
          * A pause, its frames copied.
          *
+         * @param number its number, from 1
          * @param breakpoint the number of the breakpoint it is at; none of a step
+         * @param failed the error of a condition not judged, or none
          * @param frames its call stack, the outermost first
          */
         public Paused {
@@ -197,13 +206,15 @@ public final class Debugging {
         }
 
         static Paused read(Reader r) throws TurborelException {
+            long number = r.u64();
             int reason = r.u8();
             Long breakpoint = switch (reason) {
                 case AT_BREAKPOINT -> r.u32();
                 case STEPPED -> null;
                 default -> throw r.malformed(Cite.DEBUG, "no pause is for reason " + reason);
             };
-            return new Paused(breakpoint, r.list(Frame::read));
+            String failed = given(r);
+            return new Paused(number, breakpoint, failed, r.list(Frame::read));
         }
     }
 
@@ -264,6 +275,15 @@ public final class Debugging {
          * @param paused the pause, or none
          */
         record Stack(@Nullable Paused paused) implements Answer {}
+
+        /**
+         * A routine's or a trigger's definition, of text: the text a breakpoint's line and a frame's
+         * place count in.
+         *
+         * @param routine its specific name, or the trigger's name
+         * @param text the whole text of its definition
+         */
+        record Text(TypeName routine, String text) implements Answer {}
     }
 
     /** A pause's reason: at a breakpoint, or at the end of a step. */
@@ -279,6 +299,8 @@ public final class Debugging {
     private static final int LISTED = 2;
 
     private static final int STACKED = 3;
+
+    private static final int TEXT = 4;
 
     /** An Event's kinds. */
     private static final int PAUSED = 0;
@@ -308,6 +330,7 @@ public final class Debugging {
             case BREAKPOINT -> new Answer.Set(Breakpoint.read(r));
             case LISTED -> new Answer.Listed(r.list(Breakpoint::read));
             case STACKED -> new Answer.Stack(r.flag() ? Paused.read(r) : null);
+            case TEXT -> new Answer.Text(TypeName.read(r), r.string());
             default -> throw r.malformed(Cite.DEBUG, "no Debugged reply is of kind " + what);
         };
     }

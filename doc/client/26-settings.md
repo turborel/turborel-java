@@ -35,6 +35,11 @@ public final class Settings {
     public TargetRole target();
     public LoadBalance loadBalance();
     public TlsFiles tls();
+    public Offering offering();
+    public @Nullable String database();
+    public @Nullable String role();
+    public @Nullable Credentials credentials();
+    public void setCredentials(@Nullable Credentials held);
     public KeyCache keyCache();
 }
 
@@ -45,7 +50,9 @@ public final class Options {
             SERVICE = "service", SERVICE_FILE = "service_file", PASSFILE = "passfile",
             TARGET = "target", LOAD_BALANCE = "load_balance", TLS_ROOTS = "tls_roots",
             TLS_SYSTEM_ROOTS = "tls_system_roots", TLS_CERTIFICATE = "tls_certificate",
-            TLS_KEY = "tls_key", SERVER_NAME = "server_name";
+            TLS_KEY = "tls_key", SERVER_NAME = "server_name",
+            TLS_LEAST_VERSION = "tls_least_version", TLS_KEY_EXCHANGE = "tls_key_exchange",
+            DATABASE = "database", ROLE = "role";
     public static final List<String> KEYS;
     public static final List<Map.Entry<String, String>> ENVIRONMENT;
     public Options();
@@ -84,7 +91,9 @@ public enum Role { READ_WRITE, READ_ONLY, UNKNOWN;
     public String describe(); }
 ```
 
-`ChannelBinding` and `KeyCache` are of `com.turborel.jdbc.internal.auth`.
+`ChannelBinding` and `KeyCache` are of `com.turborel.jdbc.internal.auth`,
+`Offering` and `Credentials` of `com.turborel.jdbc.internal.tls`
+([Connections](21-connections.md)).
 These packages are not exported by the module (RULES.md D2).
 
 ## DESCRIPTION
@@ -99,9 +108,10 @@ for each server tried. `over` lays one layer over another, each
 setting taken from the first that has it.
 
 **The URI.** `Options.fromUri` reads
-`turborel://[user[:password]@][host[:port][,...]][/][?setting=value[&...]]`,
-each part percent-encoded, an IPv6 address in brackets. A URI names no
-database, so its path is empty or `/` alone.
+`turborel://[user[:password]@][host[:port][,...]][/[database]][?setting=value[&...]]`,
+each part percent-encoded, an IPv6 address in brackets. Its path names
+the database, as `database` does; an empty path, or `/` alone, names
+none, and a path of two segments is refused.
 
 **Hosts.** `host` is a comma-separated list, each `name`, `name:port`,
 `[address]` or `[address]:port`; a name of two colons or more is an
@@ -126,11 +136,15 @@ local socket with none; proves the user by SCRAM-SHA-256 with the
 password, binding its channel as `channel_binding` says and keeping its
 keys in `keyCache`; else by the certificate `tls_certificate` names,
 presented with `tls_key`; else by trust. A secret mechanism over plain
-TCP is refused before anything is sent. It asks for every capability
-but compression, and sends `application_name` as the attribute
+TCP is refused before anything is sent. Credentials held in memory,
+`setCredentials`, are presented in place of `tls_certificate` and
+`tls_key`. TLS takes the versions and offers the groups of `offering`.
+It asks for every capability but compression, names `database` and
+`role` in Hello, and sends `application_name` as the attribute
 `application`. Under `target`, it asks the server's role, as `Role.of`
 does, and leaves a server of another. A server not kept, it tries the
-next.
+next, but a refusal of SQLSTATE 08T01, while the database is held
+REFUSED, ends the connecting at once, given as the server told it.
 
 **Roles.** `Role.of` reads SERVER_READ_ONLY, as the server told it,
 `YES` being read-only; of a server that does not tell it, it runs
@@ -147,10 +161,10 @@ iterations skips the SCRAM derivation.
 
 | SQLCODE | SQLSTATE | When |
 |---|---|---|
-| -919 | 08001 | A URI of another scheme, of a path, of a setting not in the table, of a pair without `=`, or of bad percent-encoding; a value no setting takes; a service file that cannot be read, of a malformed line, naming its file and line, or without the section; no user named; no server kept, naming each address and why; a server not of the role asked |
+| -919 | 08001 | A URI of another scheme, of a path of two segments, of a setting not in the table, of a pair without `=`, or of bad percent-encoding; a value no setting takes; a service file that cannot be read, of a malformed line, naming its file and line, or without the section; no user named; a TLS version not 1.2 or 1.3, a group list empty, of a name no group has, of a group twice, of groups the JDK cannot offer (RULES.md D18); no server kept, naming each address and why; a server not of the role asked |
 | -919 | 28000 | A channel binding required that the settings cannot give, before any connection; a secret mechanism over plain TCP, before anything is sent; no server kept, where the last refused the user |
 | -919 | 08006 | The one server tried: unreachable, its name unresolved, its TLS handshake failed; `verify-ca` or `verify-full` with no authority trusted; a TLS file that cannot be read, or a certificate named without its key |
-| | the server's | The one server tried refused the user |
+| | the server's | The one server tried refused the user; 08T01 of any server tried, no next tried; 08004 of a database it does not serve; 0P000 of a role not granted |
 
 ## EXAMPLES
 
@@ -166,7 +180,7 @@ try (Connection conn = settings.connect()) {
 ```
 
 ```
-turborel 0.0.0 (alpha), as ANN, over TLS: true
+turborel 0.1.0, as ANN, over TLS: true
 ```
 
 Layers, the program's over the environment's over the defaults:

@@ -76,7 +76,7 @@ final class Script implements Duplex {
     }
 
     static byte[] ready(List<String> granted) throws TurborelException {
-        return frame('R', new Writer().string("ANN").raw(KEY).strings(granted).string("turborel 0.0.0 (alpha)"));
+        return frame('R', new Writer().string("ANN").raw(KEY).strings(granted).string("turborel 0.1.0"));
     }
 
     static byte[] status(String name, String value) throws TurborelException {

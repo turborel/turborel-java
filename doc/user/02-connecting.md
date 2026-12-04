@@ -34,7 +34,7 @@ conn.terminate();
 ```
 
 ```
-turborel 0.0.0 (alpha), as ANN
+turborel 0.1.0, as ANN
 ```
 
 `server` gives the server's product and version, and `authorization` the

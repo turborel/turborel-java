@@ -20,15 +20,23 @@ class DebuggingTest {
 
     /**
      * Verifies: [PROTOCOL Debug 'V'] a frame read whole: none of an origin, a place, a line given
-     * where its flags say none; a pause at the end of a step names no breakpoint; a condition
-     * given with a breakpoint; an Event never ends a request's replies.
+     * where its flags say none; a pause read with its number, a pause at the end of a step naming
+     * no breakpoint, and its failure where its condition could not be judged; a condition given
+     * with a breakpoint; a routine's text; an Event never ends a request's replies.
      */
     @Test
     void framesAndPausesReadWhole() throws TurborelException {
-        byte[] stepped = cat(u8(1), u32(1), BARE);
+        byte[] stepped = cat(u64(3), u8(1), u8(0), u32(1), BARE);
         Reply.Event event = (Reply.Event) ReplyCodec.decode(Reply.EVENT, cat(u8(0), stepped));
         Debugging.Frame bare = new Debugging.Frame(null, true, null, null, null, List.of(), List.of(), List.of());
-        assertEquals(new Debugging.Event.Pause(new Debugging.Paused(null, List.of(bare))), event.event());
+        assertEquals(new Debugging.Event.Pause(new Debugging.Paused(3, null, null, List.of(bare))), event.event());
+        byte[] failed = cat(u64(4), u8(0), u32(2), u8(1), str("-206 42000: no Z"), u32(0));
+        Reply.Event failing = (Reply.Event) ReplyCodec.decode(Reply.EVENT, cat(u8(0), failed));
+        assertEquals(
+                new Debugging.Event.Pause(new Debugging.Paused(4, 2L, "-206 42000: no Z", List.of())), failing.event());
+        Reply.Debugged text =
+                (Reply.Debugged) ReplyCodec.decode(Reply.DEBUGGED, cat(u8(4), str("S"), str("P_1"), str("BEGIN END")));
+        assertEquals(new Debugging.Answer.Text(new TypeName("S", "P_1"), "BEGIN END"), text.answer());
         byte[] conditioned = cat(u8(1), u32(2), str("S"), str("F"), u32(9), u8(1), str("N > 1"));
         Reply.Debugged set = (Reply.Debugged) ReplyCodec.decode(Reply.DEBUGGED, conditioned);
         assertEquals(
@@ -38,7 +46,8 @@ class DebuggingTest {
         byte[] trigger = cat(
                 u8(1), u8(2), str("S"), str("T"), str("S"), str("T"), u8(0), u8(1), u64(5), u8(1), u32(2), u32(1),
                 u32(0), u32(0), u32(0));
-        Reply.Event invisible = (Reply.Event) ReplyCodec.decode(Reply.EVENT, cat(u8(0), u8(1), u32(1), trigger));
+        Reply.Event invisible =
+                (Reply.Event) ReplyCodec.decode(Reply.EVENT, cat(u8(0), u64(1), u8(1), u8(0), u32(1), trigger));
         Debugging.Frame frame =
                 ((Debugging.Event.Pause) invisible.event()).paused().frames().get(0);
         assertEquals(
@@ -56,7 +65,7 @@ class DebuggingTest {
     void aKindOfNoneFailsTheConnection() {
         assertBroken(() -> ReplyCodec.decode(Reply.DEBUGGED, cat(u8(9))));
         assertBroken(() -> ReplyCodec.decode(Reply.EVENT, cat(u8(7))));
-        assertBroken(() -> ReplyCodec.decode(Reply.EVENT, cat(u8(0), u8(5))));
-        assertBroken(() -> ReplyCodec.decode(Reply.EVENT, cat(u8(0), u8(1), u32(1), u8(1), u8(3))));
+        assertBroken(() -> ReplyCodec.decode(Reply.EVENT, cat(u8(0), u64(1), u8(5))));
+        assertBroken(() -> ReplyCodec.decode(Reply.EVENT, cat(u8(0), u64(1), u8(1), u8(0), u32(1), u8(1), u8(3))));
     }
 }

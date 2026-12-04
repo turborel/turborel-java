@@ -2,6 +2,7 @@ package com.turborel.jdbc.internal.settings;
 
 import com.turborel.jdbc.TurborelException;
 import com.turborel.jdbc.internal.codec.Broken;
+import com.turborel.jdbc.internal.tls.Credentials;
 import com.turborel.jdbc.internal.tls.Pem;
 import com.turborel.jdbc.internal.tls.Roots;
 import com.turborel.jdbc.internal.tls.TlsConfig;
@@ -26,16 +27,19 @@ final class Modes {
      *
      * @param mode the mode
      * @param files the files
+     * @param held a certificate chain and key held in memory, presented in place of the files, or
+     *     none
      * @return the TLS, or none
      * @throws TurborelException a connection failure if a file cannot be read, {@code verify-ca} or
      *     {@code verify-full} is asked for with no authority trusted, or the JDK cannot make it
      */
-    static @Nullable TlsConfig config(TlsMode mode, TlsFiles files) throws TurborelException {
+    static @Nullable TlsConfig config(TlsMode mode, TlsFiles files, @Nullable Credentials held)
+            throws TurborelException {
         return switch (mode) {
             case DISABLE -> null;
-            case PREFER, REQUIRE -> TlsConfig.unchecked(identity(files));
-            case VERIFY_CA -> TlsConfig.of(trusted(files), identity(files), false);
-            case VERIFY_FULL -> TlsConfig.of(trusted(files), identity(files), true);
+            case PREFER, REQUIRE -> TlsConfig.unchecked(identity(files, held));
+            case VERIFY_CA -> TlsConfig.of(trusted(files), identity(files, held), false);
+            case VERIFY_FULL -> TlsConfig.of(trusted(files), identity(files, held), true);
         };
     }
 
@@ -44,8 +48,12 @@ final class Modes {
         return Roots.of(files.roots(), files.systemRoots(), System::getenv);
     }
 
-    /** The identity {@code files} name: none if they name no certificate. */
-    private static TlsConfig.@Nullable Identity identity(TlsFiles files) throws TurborelException {
+    /** The identity held in memory, else the one {@code files} name: none if they name no certificate. */
+    private static TlsConfig.@Nullable Identity identity(TlsFiles files, @Nullable Credentials held)
+            throws TurborelException {
+        if (held != null) {
+            return held.identity();
+        }
         Path chain = files.certificate();
         if (chain == null) {
             return null;

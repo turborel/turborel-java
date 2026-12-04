@@ -4,6 +4,13 @@
   (RULES.md R-LINT-3).
 -->
 <FindBugsFilter>
+  <!-- Credentials held in memory are shared by design: settings hold the
+       program's own, so a replace of them reaches the connections made after. -->
+  <Match>
+    <Class name="com.turborel.jdbc.internal.settings.Settings"/>
+    <Method name="setCredentials"/>
+    <Bug pattern="EI_EXPOSE_REP2"/>
+  </Match>
   <!-- The reader reads a body it is given and never changes it; copying a
        body of up to 16 MiB for each reply would cost as much as reading it. -->
   <Match>

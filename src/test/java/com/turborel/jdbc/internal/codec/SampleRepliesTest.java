@@ -55,7 +55,7 @@ class SampleRepliesTest {
         byte[] key = new byte[CancelKey.BYTES];
         java.util.Arrays.fill(key, (byte) 0xA5);
         r.put("challenge", new Reply.Challenge(text("r=abcdef,s=c2FsdA==,i=4096")));
-        r.put("ready", new Reply.Ready("ANN", CancelKey.of(key), List.of("ping"), "turborel 0.0.0 (alpha)"));
+        r.put("ready", new Reply.Ready("ANN", CancelKey.of(key), List.of("ping"), "turborel 0.1.0"));
         List<Parameter> parameters = List.of(
                 new Parameter(true, new DataType.CharacterType(true, 0x7FFF, CharUnits.CHARACTERS)),
                 new Parameter(false, INT));
@@ -183,7 +183,7 @@ class SampleRepliesTest {
                         TRUNCATION,
                         diagnostics(DiagnosticField.SEVERITY, "WARNING", DiagnosticField.DETAIL, "cut to 4")));
         r.put("pong", new Reply.Pong());
-        r.put("status-server-version", new Reply.Status("SERVER_VERSION", "turborel 0.0.0 (alpha)"));
+        r.put("status-server-version", new Reply.Status("SERVER_VERSION", "turborel 0.1.0"));
         r.put("status-authorization", new Reply.Status("AUTHORIZATION", "ANN"));
         r.put("status-schema", new Reply.Status("SCHEMA", "ANN"));
         r.put("status-read-only", new Reply.Status("READ_ONLY", "NO"));
@@ -230,7 +230,7 @@ class SampleRepliesTest {
                 List.of(new Debugging.Named("PCT", "INTEGER", new Value.Exact(BigInteger.TEN, 0))),
                 List.of(new Debugging.Named("N", "INTEGER", Value.NULL)),
                 List.of(new Debugging.Cursor("C", false, "SELECT ID FROM STAFF")));
-        Debugging.Paused paused = new Debugging.Paused(1L, List.of(frame));
+        Debugging.Paused paused = new Debugging.Paused(1, 1L, null, List.of(frame));
         r.put("debugged-connection", new Reply.Debugged(new Debugging.Answer.Connection(2)));
         r.put("debugged-breakpoint", new Reply.Debugged(new Debugging.Answer.Set(first)));
         r.put("debugged-breakpoints", new Reply.Debugged(new Debugging.Answer.Listed(List.of(first))));
@@ -238,7 +238,13 @@ class SampleRepliesTest {
         r.put("debugged-stack", new Reply.Debugged(new Debugging.Answer.Stack(paused)));
         r.put("event-paused", new Reply.Event(new Debugging.Event.Pause(paused)));
         r.put("event-timed-out", new Reply.Event(new Debugging.Event.TimedOut()));
-        r.put("event-cancelled", new Reply.Event(new Debugging.Event.Cancelled()));
+        r.put(
+                "event-paused-failed",
+                new Reply.Event(new Debugging.Event.Pause(new Debugging.Paused(2, 1L, "no Z", List.of()))));
+        r.put("event-canceled", new Reply.Event(new Debugging.Event.Cancelled()));
+        r.put(
+                "debugged-text",
+                new Reply.Debugged(new Debugging.Answer.Text(raise, "CREATE PROCEDURE RAISE_PAY ()\nBEGIN\nEND")));
         r.put("event-ended", new Reply.Event(new Debugging.Event.Ended()));
     }
 }

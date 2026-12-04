@@ -50,6 +50,14 @@ public final class Options {
     public static final String TLS_KEY = "tls_key";
     /** See {@link #HOST}. */
     public static final String SERVER_NAME = "server_name";
+    /** See {@link #HOST}. */
+    public static final String TLS_LEAST_VERSION = "tls_least_version";
+    /** See {@link #HOST}. */
+    public static final String TLS_KEY_EXCHANGE = "tls_key_exchange";
+    /** See {@link #HOST}. */
+    public static final String DATABASE = "database";
+    /** See {@link #HOST}. */
+    public static final String ROLE = "role";
 
     /** Every setting's name. */
     public static final List<String> KEYS = List.of(
@@ -70,7 +78,11 @@ public final class Options {
             TLS_SYSTEM_ROOTS,
             TLS_CERTIFICATE,
             TLS_KEY,
-            SERVER_NAME);
+            SERVER_NAME,
+            TLS_LEAST_VERSION,
+            TLS_KEY_EXCHANGE,
+            DATABASE,
+            ROLE);
 
     /** The environment's variables, each the setting it gives, in order. */
     public static final List<Map.Entry<String, String>> ENVIRONMENT = List.of(
@@ -83,7 +95,9 @@ public final class Options {
             Map.entry("TURBOREL_CONNECT_TIMEOUT", CONNECT_TIMEOUT),
             Map.entry("TURBOREL_SERVICE", SERVICE),
             Map.entry("TURBOREL_SERVICE_FILE", SERVICE_FILE),
-            Map.entry("TURBOREL_PASSFILE", PASSFILE));
+            Map.entry("TURBOREL_PASSFILE", PASSFILE),
+            Map.entry("TURBOREL_DATABASE", DATABASE),
+            Map.entry("TURBOREL_ROLE", ROLE));
 
     private final Map<String, String> values;
 

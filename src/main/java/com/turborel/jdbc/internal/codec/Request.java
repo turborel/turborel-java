@@ -2,6 +2,7 @@ package com.turborel.jdbc.internal.codec;
 
 import com.turborel.jdbc.TurborelException;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * What the client sends ([PROTOCOL Requests]): each request encodes itself as a frame, its kind
@@ -92,8 +93,17 @@ public sealed interface Request
      * @param initial the mechanism's first bytes
      * @param capabilities the capabilities asked for
      * @param attributes the connection's attributes, tag 1
+     * @param database the database the connection is of, tag 21, or none for the server's default
+     * @param role the role the session sets as it begins, tag 22, or none for the user's default
      */
-    record Hello(String user, String mechanism, Octets initial, List<String> capabilities, List<Attribute> attributes)
+    record Hello(
+            String user,
+            String mechanism,
+            Octets initial,
+            List<String> capabilities,
+            List<Attribute> attributes,
+            @Nullable String database,
+            @Nullable String role)
             implements Request {
         /**
          * A Hello of the fields given.
@@ -103,10 +113,38 @@ public sealed interface Request
          * @param initial its first bytes
          * @param capabilities the capabilities, copied
          * @param attributes the attributes, copied
+         * @param database the database, or none
+         * @param role the role, or none
          */
         public Hello {
             capabilities = List.copyOf(capabilities);
             attributes = List.copyOf(attributes);
+        }
+
+        /**
+         * A Hello of what an offer asks for: its capabilities, attributes, database and role.
+         *
+         * @param user the user
+         * @param mechanism the mechanism
+         * @param initial its first bytes
+         * @param offer what it asks for
+         */
+        public Hello(String user, String mechanism, Octets initial, Offered offer) {
+            this(user, mechanism, initial, offer.capabilities(), offer.attributes(), offer.database(), offer.role());
+        }
+
+        /**
+         * A Hello of the server's default database and the user's default role.
+         *
+         * @param user the user
+         * @param mechanism the mechanism
+         * @param initial its first bytes
+         * @param capabilities the capabilities
+         * @param attributes the attributes
+         */
+        public Hello(
+                String user, String mechanism, Octets initial, List<String> capabilities, List<Attribute> attributes) {
+            this(user, mechanism, initial, capabilities, attributes, null, null);
         }
 
         @Override
@@ -114,6 +152,8 @@ public sealed interface Request
             Writer w = new Writer().u32(VERSION).string(user).string(mechanism).bytes(initial);
             w.strings(capabilities);
             Attribute.write(w, attributes);
+            Tail.name(w, Tail.DATABASE, database);
+            Tail.name(w, Tail.ROLE, role);
             return Frames.frame(HELLO, w.toByteArray());
         }
     }
@@ -320,11 +360,29 @@ public sealed interface Request
      * @param user the user
      * @param mechanism the mechanism of authentication
      * @param initial the mechanism's first bytes
+     * @param role the role the new session sets, tag 22, with {@code role}, or none for the new
+     *     user's default
      */
-    record ChangeUser(String user, String mechanism, Octets initial) implements Request {
+    record ChangeUser(
+            String user,
+            String mechanism,
+            Octets initial,
+            @Nullable String role) implements Request {
+        /**
+         * A ChangeUser to the new user's default role.
+         *
+         * @param user the user
+         * @param mechanism the mechanism
+         * @param initial its first bytes
+         */
+        public ChangeUser(String user, String mechanism, Octets initial) {
+            this(user, mechanism, initial, null);
+        }
+
         @Override
         public byte[] encode() throws TurborelException {
             Writer w = new Writer().string(user).string(mechanism).bytes(initial);
+            Tail.name(w, Tail.ROLE, role);
             return Frames.frame(CHANGE_USER, w.toByteArray());
         }
     }

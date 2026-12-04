@@ -29,7 +29,8 @@ import org.jspecify.annotations.Nullable;
  * host tried in the order given, or in an order chosen at random for each connection under {@link
  * LoadBalance#RANDOM}, and each address a host's name resolves to in turn, every step within the
  * connect timeout. A server reached, logged in to and of the role the settings ask ({@link Role})
- * is kept; another is left and the next tried. No server kept, the failure says why each was not.
+ * is kept; another is left and the next tried, but a refusal not to be retried (08T01) is given
+ * whole at once. No server kept, the failure says why each was not.
  * As Turborel's {@code client/src/failover.rs}.
  */
 final class Failover {
@@ -47,6 +48,9 @@ final class Failover {
 
     /** The SQLSTATE of a connection a server rejected for now, as while its database reopens: connect again. */
     private static final String REJECTED = "08004";
+
+    /** The SQLSTATE of a refusal not to be retried, while the database is held REFUSED: no next host is tried. */
+    private static final String HELD_REFUSED = "08T01";
 
     private Failover() {}
 
@@ -89,7 +93,8 @@ final class Failover {
         if (settings.loadBalance() == LoadBalance.RANDOM) {
             shuffle(hosts, seed());
         }
-        TlsConfig tls = Modes.config(settings.tlsMode(), settings.tls());
+        TlsConfig tls = Modes.config(settings.tlsMode(), settings.tls(), settings.credentials());
+        tls = tls == null ? null : tls.offering(settings.offering());
         List<String> at = new ArrayList<>();
         List<TurborelException> tried = new ArrayList<>();
         for (Host host : hosts) {
@@ -97,6 +102,9 @@ final class Failover {
                 try {
                     return attempt(settings, host, reached.resolved().target());
                 } catch (TurborelException failure) {
+                    if (HELD_REFUSED.equals(failure.getSQLState())) {
+                        throw failure;
+                    }
                     at.add(reached.at());
                     tried.add(failure);
                 }
@@ -162,7 +170,8 @@ final class Failover {
         if (password != null) {
             return new Scram(password).channelBinding(settings.channelBinding()).withCache(settings.keyCache());
         }
-        return settings.tls().certificate() != null ? new Certificate() : new Trust();
+        boolean presents = settings.credentials() != null || settings.tls().certificate() != null;
+        return presents ? new Certificate() : new Trust();
     }
 
     /**
@@ -194,11 +203,13 @@ final class Failover {
 
     /**
      * What a connection of the settings asks for as it opens: every capability but compression,
-     * and the program's name, if given, as the connection attribute {@code application}.
+     * the program's name, if given, as the connection attribute {@code application}, and the
+     * database and role, if given.
      */
     private static Offer offer(Settings settings) {
         String name = settings.applicationName();
-        return name == null ? Offer.standard() : Offer.standard().attribute(Offer.APPLICATION, name);
+        Offer offer = Offer.standard().database(settings.database()).role(settings.role());
+        return name == null ? offer : offer.attribute(Offer.APPLICATION, name);
     }
 
     /** Refuses {@code connection} if its server is not of the role the settings ask (SQLSTATE 08001). */

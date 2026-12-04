@@ -25,7 +25,7 @@ public final class Driver implements java.sql.Driver {
 ```
 
 ```
-jdbc:turborel://[user[:password]@][host[:port][,...]][/][?setting=value[&...]]
+jdbc:turborel://[user[:password]@][host[:port][,...]][/[database]][?setting=value[&...]]
 ```
 
 ## DESCRIPTION
@@ -41,14 +41,15 @@ beyond the jar.
 `acceptsURL` takes a URL that begins `jdbc:turborel:`; `connect` gives
 none for any other, as JDBC asks, so `DriverManager` tries the next
 driver. What follows `jdbc:` is a connection URI, as
-[Settings](26-settings.md) reads one: its user, password, hosts, and
-each setting by its name. A property given beside the URL sets the
+[Settings](26-settings.md) reads one: its user, password, hosts, the
+database its path names *(extension)*, and each setting by its name. A property given beside the URL sets the
 setting of its name, read without regard to case, over the URL's:
 `user` and `password`, and every other setting `Options.KEYS` names,
 such as `tls_mode`, `target` or `connect_timeout`. A property of another
 name is passed over. The settings are then laid over a service's, the
 environment's and the defaults, and the connection is made as
-`Settings.connect` makes it, trying each host in turn.
+`Settings.connect` makes it, trying each host in turn, but none after a
+refusal of 08T01, which is given at once.
 
 `getPropertyInfo` lists every setting, `user` the one marked required,
 each with the value the properties give it, if any. The driver's version
@@ -60,7 +61,8 @@ JDBC's compliance tests. It logs nothing, so `getParentLogger` fails.
 | SQLCODE | SQLSTATE | When |
 |---|---|---|
 | -919 | 08001 | `connect`: a setting that cannot be read, or settings no connection can be made by |
-| | 08004 | `connect`: the server rejected the connection for now, as while its database is opened again, or each server named did; connecting again may make it, so a `SQLTransientConnectionException` |
+| | 08004 | `connect`: the server rejected the connection for now, as while its database is opened again or past its connections, or each server named did; connecting again may make it, so a `SQLTransientConnectionException`; so too a database the server does not serve |
+| | 08T01 | `connect`: the server's database is held REFUSED; never retried, a `SQLNonTransientConnectionException` |
 | | | `connect`: as [Connections](21-connections.md) says of connecting; one of class 08 but 08004 a `SQLNonTransientConnectionException`, its cause the `TurborelException` |
 | -900 | 0A000 | `getParentLogger`, a `SQLFeatureNotSupportedException` |
 
@@ -79,7 +81,7 @@ try (Connection conn = DriverManager.getConnection("jdbc:turborel://127.0.0.1:17
 ```
 
 ```
-turborel 0.0.0 (alpha), as ANN
+turborel 0.1.0, as ANN
 ```
 
 The driver made by its class's name, as a tool makes it:

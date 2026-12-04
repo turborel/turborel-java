@@ -56,6 +56,12 @@ public final class Capability {
     /** The request CopyColumns, a copy's rows by column as text, with {@code copy} *(extension)*. */
     public static final String COLUMNS = "columns";
 
+    /** Hello's tag 21 names the database the connection is of. */
+    public static final String DATABASE = "database";
+
+    /** Hello's and ChangeUser's tag 22 name the role the session sets as it begins. */
+    public static final String ROLE = "role";
+
     /** Every capability of version 1, in the table's order. */
     public static final List<String> ALL = List.of(
             NOTICES,
@@ -79,7 +85,9 @@ public final class Capability {
             DECLARED_TYPES,
             PARAMETER_MODES,
             DEBUGGER,
-            COLUMNS);
+            COLUMNS,
+            DATABASE,
+            ROLE);
 
     private Capability() {}
 }

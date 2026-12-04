@@ -140,7 +140,7 @@ System.out.println(told.granted().contains("declared-types") + " " + conn.getTra
 ```
 
 ```
-ANN turborel 0.0.0 (alpha)
+ANN turborel 0.1.0
 true 2
 ```
 

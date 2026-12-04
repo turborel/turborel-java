@@ -5,6 +5,8 @@ import com.turborel.jdbc.internal.auth.ChannelBinding;
 import com.turborel.jdbc.internal.auth.KeyCache;
 import com.turborel.jdbc.internal.codec.WhiteSpace;
 import com.turborel.jdbc.internal.session.Connection;
+import com.turborel.jdbc.internal.tls.Credentials;
+import com.turborel.jdbc.internal.tls.Offering;
 import com.turborel.jdbc.internal.transport.Timeouts;
 import java.io.IOException;
 import java.math.BigInteger;
@@ -62,7 +64,11 @@ public final class Settings {
     private final TargetRole target;
     private final LoadBalance loadBalance;
     private final TlsFiles tls;
+    private final Offering offering;
+    private final @Nullable String database;
+    private final @Nullable String sessionRole;
     private final KeyCache keyCache = new KeyCache();
+    private volatile @Nullable Credentials credentials;
 
     /**
      * The settings {@code options} give, laid already, the defaults for the rest.
@@ -101,6 +107,58 @@ public final class Settings {
                 path(options, Options.TLS_CERTIFICATE),
                 path(options, Options.TLS_KEY),
                 options.get(Options.SERVER_NAME));
+        offering = Offering.of(options.get(Options.TLS_LEAST_VERSION), options.get(Options.TLS_KEY_EXCHANGE));
+        database = options.get(Options.DATABASE);
+        sessionRole = options.get(Options.ROLE);
+    }
+
+    /**
+     * The versions of TLS taken and the key exchange groups offered ([CLIENT Versions and key
+     * exchange]).
+     *
+     * @return the offering
+     */
+    public Offering offering() {
+        return offering;
+    }
+
+    /**
+     * The database the connection is of, as Hello names it; none, the server's default.
+     *
+     * @return the database, or none
+     */
+    public @Nullable String database() {
+        return database;
+    }
+
+    /**
+     * The role the session sets as it signs in; none, the user's default role.
+     *
+     * @return the role, or none
+     */
+    public @Nullable String role() {
+        return sessionRole;
+    }
+
+    /**
+     * The certificate chain and key held in memory a connection presents in place of the files of
+     * {@code tls_certificate} and {@code tls_key} ([CLIENT A certificate held in memory]).
+     *
+     * @return the credentials, or none
+     */
+    public @Nullable Credentials credentials() {
+        return credentials;
+    }
+
+    /**
+     * Presents a certificate chain and key held in memory, in place of the files, for each
+     * connection made after; the credentials' {@code replace} renews them for the connections made
+     * after that.
+     *
+     * @param held the credentials, or none
+     */
+    public void setCredentials(@Nullable Credentials held) {
+        credentials = held;
     }
 
     /**

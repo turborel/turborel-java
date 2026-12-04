@@ -45,6 +45,9 @@ classes itself:
 | class 28, SQLCODE -919 | Credentials refused: the connection is lost, at a login or a change of user |
 | TB920 | SQLCODE -920: the statement was cancelled; the session goes on |
 | TBR01 | SQLCODE -920: a replica had not applied REPLICATION.READ_AFTER's position in time; the session goes on |
+| 08T01 | SQLCODE -919: the connection refused while the database is held REFUSED, never retried and no next host tried; the connection is lost |
+| 0P000 | A role Hello or ChangeUser names that is none or not granted; the connection is lost |
+| 01T03 | A Notice before Ready, after Reset or after ChangeUser: the user's default role, granted no more, was passed over; kept as any Notice, a warning through JDBC |
 | TBD01 | SQLCODE -910: a request of the routine debugger *(extension)* its target's state does not allow; the session goes on ([Debugger](../client/07-api-debugger.md)) |
 
 Every other code is the statement's failure, and the session goes on.

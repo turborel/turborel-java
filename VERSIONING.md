@@ -27,14 +27,14 @@ release's number.
 
 ## Alpha
 
-Turborel is in alpha, version **0.0.0**, until its first release, and so
-is turborel-java. While the version is 0.y.z nothing is promised: the
+Turborel is at version **0.1.0**, and turborel-java is in alpha,
+version **0.0.0**. While a version is 0.y.z nothing is promised: the
 driver's API, its behaviour and the protocol it speaks may change in any
 build. The first stable release is **1.0.0**, with Turborel's.
 
 ## The protocol
 
-The alpha speaks the native protocol's version 1, the only version. It
+The driver speaks the native protocol's version 1, the only version. It
 grows by capabilities, never by a new version: the driver asks for the
 capabilities it implements, and the server grants those it has, so a
 driver and a server of different builds agree on what both have. The
@@ -43,7 +43,7 @@ refuses the connection (SQLSTATE 08004).
 
 | Driver | Turborel | Protocol |
 |---|---|---|
-| 0.0.0 (alpha) | 0.0.0 (alpha) | 1 |
+| 0.0.0 (alpha) | 0.1.0 | 1 |
 
 ## Where the version is
 

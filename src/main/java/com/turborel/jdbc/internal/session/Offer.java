@@ -2,20 +2,32 @@ package com.turborel.jdbc.internal.session;
 
 import com.turborel.jdbc.internal.codec.Attribute;
 import com.turborel.jdbc.internal.codec.Compression;
+import com.turborel.jdbc.internal.codec.Offered;
 import java.util.ArrayList;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * What a connection asks for as it opens ([CLIENT What a connection asks for]): the capabilities,
- * the connection's attributes, and the shortest request sent compressed once compression is
- * granted.
+ * the connection's attributes, the shortest request sent compressed once compression is granted,
+ * and the database and role Hello names, if any.
  *
  * @param capabilities the capabilities asked for, by name
  * @param attributes the connection's attributes, which the server shows in
  *     INFORMATION_SCHEMA.CONNECTION_ATTRIBUTES
  * @param compressFrom the shortest request sent compressed, once compression is granted
+ * @param database the database the connection is of, Hello's tag 21, or none for the server's
+ *     default
+ * @param role the role the session sets as it begins, Hello's tag 22, or none for the user's
+ *     default
  */
-public record Offer(List<String> capabilities, List<Attribute> attributes, int compressFrom) {
+public record Offer(
+        List<String> capabilities,
+        List<Attribute> attributes,
+        int compressFrom,
+        @Nullable String database,
+        @Nullable String role)
+        implements Offered {
     /** The connection attribute that names the program. */
     public static final String APPLICATION = "application";
 
@@ -25,6 +37,8 @@ public record Offer(List<String> capabilities, List<Attribute> attributes, int c
      * @param capabilities the capabilities, copied
      * @param attributes the attributes, copied
      * @param compressFrom the compression threshold
+     * @param database the database, or none
+     * @param role the role, or none
      */
     public Offer {
         capabilities = List.copyOf(capabilities);
@@ -63,7 +77,38 @@ public record Offer(List<String> capabilities, List<Attribute> attributes, int c
         }
         List<String> more = new ArrayList<>(capabilities);
         more.add(Capability.COMPRESSION);
-        return new Offer(more, attributes, compressFrom);
+        return new Offer(more, attributes, compressFrom, database, role);
+    }
+
+    /**
+     * An offer of the server's default database and the user's default role.
+     *
+     * @param capabilities the capabilities
+     * @param attributes the attributes
+     * @param compressFrom the compression threshold
+     */
+    public Offer(List<String> capabilities, List<Attribute> attributes, int compressFrom) {
+        this(capabilities, attributes, compressFrom, null, null);
+    }
+
+    /**
+     * As it is, of the database named, as Hello's tag 21 names it.
+     *
+     * @param name the database, or none for the server's default
+     * @return the offer naming it
+     */
+    public Offer database(@Nullable String name) {
+        return new Offer(capabilities, attributes, compressFrom, name, role);
+    }
+
+    /**
+     * As it is, setting the role named as the session begins, as Hello's tag 22 names it.
+     *
+     * @param name the role, or none for the user's default
+     * @return the offer naming it
+     */
+    public Offer role(@Nullable String name) {
+        return new Offer(capabilities, attributes, compressFrom, database, name);
     }
 
     /**
@@ -76,6 +121,6 @@ public record Offer(List<String> capabilities, List<Attribute> attributes, int c
     public Offer attribute(String name, String value) {
         List<Attribute> more = new ArrayList<>(attributes);
         more.add(new Attribute(name, value));
-        return new Offer(capabilities, more, compressFrom);
+        return new Offer(capabilities, more, compressFrom, database, role);
     }
 }

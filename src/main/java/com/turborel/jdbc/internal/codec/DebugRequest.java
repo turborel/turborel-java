@@ -27,6 +27,8 @@ public sealed interface DebugRequest extends Request {
     int INTERRUPT = 7;
     /** Stack. */
     int STACK = 8;
+    /** Text. */
+    int TEXT = 9;
 
     /** Identify: this connection's ID, answered by Debugged. */
     record Identify() implements DebugRequest {
@@ -105,14 +107,17 @@ public sealed interface DebugRequest extends Request {
     }
 
     /**
-     * Resume: the paused target goes on as the action says.
+     * Resume: the target goes on from the pause of that number as the action says; a resume of
+     * another pause, or a second of one, is refused with TBD01.
      *
+     * @param pause the pause's number, as its Event and its stack give it
      * @param action how
      */
-    record Resume(Debugging.Action action) implements DebugRequest {
+    record Resume(long pause, Debugging.Action action) implements DebugRequest {
         @Override
         public byte[] encode() throws TurborelException {
-            return Frames.frame(DEBUG, new Writer().u8(RESUME).u8(action.code()).toByteArray());
+            return Frames.frame(
+                    DEBUG, new Writer().u8(RESUME).u64(pause).u8(action.code()).toByteArray());
         }
     }
 
@@ -129,6 +134,26 @@ public sealed interface DebugRequest extends Request {
         @Override
         public byte[] encode() throws TurborelException {
             return Frames.frame(DEBUG, new Writer().u8(STACK).toByteArray());
+        }
+    }
+
+    /**
+     * Text: a routine's or a trigger's definition, answered by Debugged of its specific name and
+     * its whole text.
+     *
+     * @param kind the routine's kind
+     * @param routine its specific name, or its name if one routine of that kind has it, or the
+     *     trigger's; an empty schema is the session's default schema
+     */
+    record Text(Debugging.Kind kind, TypeName routine) implements DebugRequest {
+        @Override
+        public byte[] encode() throws TurborelException {
+            Writer w = new Writer()
+                    .u8(TEXT)
+                    .u8(kind.code())
+                    .string(routine.schema())
+                    .string(routine.name());
+            return Frames.frame(DEBUG, w.toByteArray());
         }
     }
 }

@@ -315,8 +315,8 @@ class LiveJdbcMetaDataTest {
                 }
             }
             assertEquals("turborel", md.getDatabaseProductName());
-            assertTrue(md.getDatabaseProductVersion().contains("0.0.0"));
-            assertEquals(0, md.getDatabaseMajorVersion() + md.getDatabaseMinorVersion());
+            assertTrue(md.getDatabaseProductVersion().startsWith("turborel 0."), md.getDatabaseProductVersion());
+            assertEquals(0, md.getDatabaseMajorVersion());
             assertEquals("ANN", md.getUserName());
             assertEquals(LiveJdbc.URL, md.getURL());
             assertSame(c, md.getConnection());

@@ -43,6 +43,19 @@ public final class LiveServer {
     /** The owner's password. */
     public static final String PASSWORD = "ann's";
 
+    /**
+     * The second database the server serves, by SERVER.DATABASES, beside its default: its owner ANN
+     * too, of the same password, signing in as the default's does.
+     */
+    public static final String SECOND = "SALES";
+
+    /** The settings the second database is made with, kept with it, as its users sign in to it. */
+    private static final List<String> SECOND_SETTINGS = List.of(
+            "SERVER.TRUST_LOCAL=ON",
+            "SERVER.SCRAM_WITHOUT_TLS=ON",
+            "SERVER.LOGIN_DELAY_MS=0",
+            "SERVER.PASSWORD_ITERATIONS=10000");
+
     /** How a server's name says it runs in a container. */
     private static final String DOCKER = "docker:";
 
@@ -130,17 +143,34 @@ public final class LiveServer {
                 : Files.createDirectories(dir.resolve("sock"));
         boolean docker = server.startsWith(DOCKER);
         Path data = dir.resolve("data");
-        owner(launcher(server, docker, dir, sockets, "setup"), data);
+        owner(launcher(server, docker, dir, sockets, "setup"), data, List.of());
+        Path second = dir.resolve("second");
+        owner(launcher(server, docker, dir, sockets, "setup-second"), second, SECOND_SETTINGS);
         List<String> command = launcher(server, docker, dir, sockets, "server");
         command.addAll(List.of("--dir", data.toString()));
-        for (String setting : settings(certificates, sockets.resolve("turborel.sock"))) {
+        for (String setting : settings(certificates, sockets.resolve("turborel.sock"), second)) {
             command.addAll(List.of("--set", setting));
         }
         Process process = new ProcessBuilder(command).redirectErrorStream(true).start();
         LiveServer live = new LiveServer(process, sockets, certificates, docker);
         process.getOutputStream().close();
         live.awaitListening(dir.resolve("server.log"));
+        live.takesCertificates();
         return live;
+    }
+
+    /**
+     * Lets ANN sign in by its certificate too, as the mechanism {@code certificate} signs in only a
+     * user that takes certificates.
+     */
+    private void takesCertificates() throws IOException {
+        try (com.turborel.jdbc.internal.session.Connection owner = com.turborel.jdbc.internal.session.Connect.local(
+                socket(), OWNER, new com.turborel.jdbc.internal.auth.Trust())) {
+            owner.setAutocommit(true);
+            owner.statements().query("ALTER USER " + OWNER + " SIGN IN BY PASSWORD OR CERTIFICATE");
+        } catch (com.turborel.jdbc.TurborelException refused) {
+            throw new IOException("the live server's owner was not let sign in by certificate", refused);
+        }
     }
 
     /** What runs {@code turboreld}: the binary, or a container of the image, as the tests' own user. */
@@ -173,12 +203,16 @@ public final class LiveServer {
 
     /**
      * Makes the database of the data directory {@code data}, its owner ANN of the password fed on
-     * standard input, as a database kept in a directory is given its owner.
+     * standard input, as a database kept in a directory is given its owner, the settings {@code
+     * kept} kept with it.
      */
-    private static void owner(List<String> launcher, Path data) throws IOException {
+    private static void owner(List<String> launcher, Path data, List<String> kept) throws IOException {
         List<String> command = new ArrayList<>(launcher);
-        command.addAll(
-                List.of("--dir", data.toString(), "user", "add", OWNER.toLowerCase(java.util.Locale.ROOT), "--owner"));
+        command.addAll(List.of("--dir", data.toString()));
+        for (String setting : kept) {
+            command.addAll(List.of("--set", setting));
+        }
+        command.addAll(List.of("user", "add", OWNER.toLowerCase(java.util.Locale.ROOT), "--owner"));
         Process setup = new ProcessBuilder(command).redirectErrorStream(true).start();
         try (OutputStream in = setup.getOutputStream()) {
             in.write((PASSWORD + "\n").getBytes(StandardCharsets.UTF_8));
@@ -198,13 +232,15 @@ public final class LiveServer {
     }
 
     /** The settings of test/server/live.settings, the certificates' and the socket's paths put in. */
-    private static List<String> settings(Certificates certificates, Path socket) throws IOException {
+    private static List<String> settings(Certificates certificates, Path socket, Path second) throws IOException {
         Path certs = certificates.authority().getParent();
         List<String> settings = new ArrayList<>();
         for (String line : Files.readAllLines(SETTINGS, StandardCharsets.UTF_8)) {
             String setting = line.strip();
             if (!setting.isEmpty() && !setting.startsWith("#")) {
-                settings.add(setting.replace("{certs}", String.valueOf(certs)).replace("{socket}", socket.toString()));
+                settings.add(setting.replace("{certs}", String.valueOf(certs))
+                        .replace("{socket}", socket.toString())
+                        .replace("{second}", second.toString()));
             }
         }
         return settings;

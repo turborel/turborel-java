@@ -123,8 +123,8 @@ class ReplyCodecTest {
         assertEquals(new Reply.Challenge(Octets.of(hex("FF"))), decode('C', bytes(hex("FF"))));
         byte[] key = new byte[16];
         Arrays.fill(key, (byte) 0xAB);
-        Reply ready = decode('R', str("ANN"), key, u32(1), str("ping"), str("turborel 0.0.0 (alpha)"));
-        assertEquals(new Reply.Ready("ANN", CancelKey.of(key), List.of("ping"), "turborel 0.0.0 (alpha)"), ready);
+        Reply ready = decode('R', str("ANN"), key, u32(1), str("ping"), str("turborel 0.1.0"));
+        assertEquals(new Reply.Ready("ANN", CancelKey.of(key), List.of("ping"), "turborel 0.1.0"), ready);
         assertEquals(new Reply.Status("SERVER_READ_ONLY", "NO"), decode('T', str("SERVER_READ_ONLY"), str("NO")));
         assertEquals(new Reply.Status("SCHEMA", ""), decode('T', str("SCHEMA"), str("")));
         assertBroken(() -> decode('R', str("ANN"), new byte[15]));

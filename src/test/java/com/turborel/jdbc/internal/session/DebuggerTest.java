@@ -72,6 +72,7 @@ class DebuggerTest {
                 complete(),
                 complete(),
                 Script.error(-910, "TBD01"),
+                debugged(new Writer().u8(4).string("ANN").string("P_1").string("BEGIN END")),
                 complete());
         Debugger d = c.debugger();
         assertEquals(7, d.id());
@@ -81,10 +82,13 @@ class DebuggerTest {
         assertEquals(List.of(set), d.breakpoints());
         assertNull(d.stack());
         d.clear(1);
-        d.resume(Debugging.Action.OVER);
+        d.resume(1, Debugging.Action.OVER);
         d.interrupt();
-        TurborelException refused = assertThrows(TurborelException.class, () -> d.resume(Debugging.Action.INTO));
+        TurborelException refused = assertThrows(TurborelException.class, () -> d.resume(1, Debugging.Action.INTO));
         assertEquals("TBD01", refused.getSQLState());
+        assertEquals(
+                new Debugging.Answer.Text(new TypeName("ANN", "P_1"), "BEGIN END"),
+                d.text(Debugging.Kind.PROCEDURE, new TypeName("", "P")));
         d.detach();
         assertTrue(!c.isLost());
     }

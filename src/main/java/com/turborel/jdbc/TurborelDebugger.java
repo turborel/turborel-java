@@ -128,20 +128,37 @@ public interface TurborelDebugger {
     /**
      * A target paused, and its call stack.
      *
+     * @param number its number, of the target's pauses from 1, which {@link #resume} names
      * @param breakpoint the number of the breakpoint it paused at, or none at the end of a step
+     * @param failed the error of a breakpoint's condition that could not be judged, its SQLCODE and
+     *     SQLSTATE first, or none
      * @param frames its frames, the outermost first
      */
-    record Pause(@Nullable Long breakpoint, List<Frame> frames) {
+    record Pause(
+            long number,
+            @Nullable Long breakpoint,
+            @Nullable String failed,
+            List<Frame> frames) {
         /**
          * A pause, its frames copied.
          *
+         * @param number its number, from 1
          * @param breakpoint the number of the breakpoint it is at; none of a step
+         * @param failed the error of a condition not judged, or none
          * @param frames its call stack, the outermost first
          */
         public Pause {
             frames = List.copyOf(frames);
         }
     }
+
+    /**
+     * A routine's or a trigger's definition, which a breakpoint's line and a frame's place count in.
+     *
+     * @param routine its specific name, or the trigger's name
+     * @param text the whole text of its definition
+     */
+    record Text(Routine routine, String text) {}
 
     /** What the debugger hears of its target. */
     sealed interface Event {
@@ -243,12 +260,27 @@ public interface TurborelDebugger {
     Pause stack() throws SQLException;
 
     /**
-     * Lets the paused target go on: a step into, over or out, or to a breakpoint.
+     * Lets the paused target go on from the pause numbered {@code pause}: a step into, over or out,
+     * or to a breakpoint.
      *
+     * @param pause the pause's number, as its event or {@link #stack} gives it
      * @param step how
-     * @throws SQLException SQLSTATE TBD01 of a target not paused
+     * @throws SQLException SQLSTATE TBD01 of a target not paused, of another pause, or of a pause
+     *     resumed already
      */
-    void resume(Step step) throws SQLException;
+    void resume(long pause, Step step) throws SQLException;
+
+    /**
+     * The whole text of a procedure's, a function's or a trigger's definition.
+     *
+     * @param kind the routine's kind
+     * @param routine its specific name, or its name if one routine of that kind has it, or the
+     *     trigger's; an empty schema is the session's default schema
+     * @return its specific name and text
+     * @throws SQLException SQLSTATE 42000 (SQLCODE -104) of a routine the user may not debug, a
+     *     {@code SQLSyntaxErrorException}; TBD01 if this connection debugs none
+     */
+    Text text(RoutineKind kind, Routine routine) throws SQLException;
 
     /**
      * Pauses the running target at its next statement.

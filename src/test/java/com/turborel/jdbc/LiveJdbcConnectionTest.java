@@ -294,4 +294,56 @@ class LiveJdbcConnectionTest {
             assertEquals(0, rs.getInt(1), "nothing committed");
         }
     }
+
+    /**
+     * Verifies: [CLIENT A certificate held in memory] a data source presents credentials held in
+     * memory, read from a key store, proving the user by {@code certificate}, and renewed for the
+     * connections made after; a URL's path names the database, one the server does not serve
+     * refused with SQLSTATE 08004 as a SQLTransientConnectionException ([CLIENT The connection
+     * URI]); credentials whose key is not their certificate's are refused with 08001.
+     */
+    @Test
+    void credentialsHeldInMemoryAndADatabaseByPath()
+            throws SQLException, IOException, java.security.GeneralSecurityException {
+        com.turborel.jdbc.testing.Certificates ann = LiveServer.get().certificates();
+        java.security.KeyStore store = java.security.KeyStore.getInstance("PKCS12");
+        store.load(null, null);
+        char[] secret = "s3cret".toCharArray();
+        com.turborel.jdbc.internal.tls.TlsConfig.Identity identity =
+                com.turborel.jdbc.internal.tls.TlsConfig.Identity.fromPem(
+                        java.nio.file.Files.readString(ann.clientChain()),
+                        java.nio.file.Files.readString(ann.clientKey()));
+        store.setKeyEntry(
+                "ann", identity.key(), secret, identity.chain().toArray(new java.security.cert.Certificate[0]));
+        TurborelCredentials credentials = TurborelCredentials.of(store, "ann", secret);
+        assertFalse(credentials.toString().contains("PRIVATE"));
+        TurborelDataSource source = new TurborelDataSource();
+        source.setUrl("jdbc:turborel://" + LiveServer.HOST + ":" + LiveServer.PORT + "/?tls_mode=require");
+        source.setUser("ann");
+        source.setCredentials(credentials);
+        try (Connection c = source.getConnection()) {
+            assertEquals("ANN", c.getMetaData().getUserName());
+        }
+        credentials.replace(store, "ann", secret);
+        try (Connection c = source.getConnection()) {
+            assertTrue(c.isValid(0));
+        }
+        SQLException elsewhere = assertThrows(
+                SQLException.class,
+                () -> DriverManager.getConnection(
+                        "jdbc:turborel://" + LiveServer.HOST + ":" + LiveServer.PORT + "/no_such_db?tls_mode=disable",
+                        "ann",
+                        null));
+        assertInstanceOf(java.sql.SQLTransientConnectionException.class, elsewhere, elsewhere.getMessage());
+        assertEquals("08004", elsewhere.getSQLState());
+        String server = java.nio.file.Files.readString(ann.serverKey());
+        SQLException mismatched = assertThrows(
+                SQLException.class,
+                () -> TurborelCredentials.fromPem(java.nio.file.Files.readString(ann.clientChain()), server));
+        assertEquals("08001", mismatched.getSQLState());
+        assertEquals(
+                "08001",
+                assertThrows(SQLException.class, () -> TurborelCredentials.fromDer(java.util.List.of(), new byte[0]))
+                        .getSQLState());
+    }
 }

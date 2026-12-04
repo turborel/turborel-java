@@ -20,10 +20,18 @@ public class TurborelDataSource implements javax.sql.DataSource {
     public void setUser(String user);
     public String getUser();                         // or null
     public void setPassword(String password);
+    public void setCredentials(TurborelCredentials held);  // or null
     public Connection getConnection() throws SQLException;
     public Connection getConnection(String username, String password) throws SQLException;
     public void setLoginTimeout(int seconds);
     public int getLoginTimeout();
+}
+
+public final class TurborelCredentials {                // (extension)
+    public static TurborelCredentials of(KeyStore store, String alias, char[] password) throws SQLException;
+    public static TurborelCredentials fromPem(String chain, String key) throws SQLException;
+    public static TurborelCredentials fromDer(List<byte[]> chain, byte[] key) throws SQLException;
+    public void replace(KeyStore store, String alias, char[] password) throws SQLException;
 }
 ```
 
@@ -42,11 +50,23 @@ set it by its properties. It logs nothing: a log writer set is kept,
 and never written to, and `getParentLogger` fails. It makes each
 connection anew; [Pools](28-pools.md) tells of the driver's pool.
 
+**A certificate held in memory** *(extension)*. `setCredentials`
+presents a client certificate chain and key held in memory, in place of
+the files of `tls_certificate` and `tls_key`, proving the user by the
+mechanism `certificate`; no URL or setting names one, as each is text a
+program may log (RULES.md D17). `TurborelCredentials` reads them from a
+key store's entry, as the platform's keychain or a PKCS #12 file loaded
+into memory gives one, or from PEM or DER, the key PKCS #8, PKCS #1 or
+SEC 1, and checks the key is the first certificate's. `replace` puts a
+renewed one in place for the connections made after; those made go on
+with theirs. No `toString` shows the key.
+
 ## ERRORS
 
 | SQLCODE | SQLSTATE | When |
 |---|---|---|
 | -910 | TB910 | A URL that does not begin `jdbc:turborel:` |
+| -919 | 08001 | Credentials of no certificate, of a key that cannot be read, or of a key not the certificate's; an alias of no key entry |
 | | | As [Driver](01-api-driver.md) says of `connect` |
 | -900 | 0A000 | `getParentLogger`, a `SQLFeatureNotSupportedException` |
 

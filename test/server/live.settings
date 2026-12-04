@@ -4,6 +4,8 @@
 # its owner ANN, of a password fed on standard input, so its commits have
 # log positions; {certs} is the directory of test certificates made as
 # the tests run, and {socket} its Unix socket, so no key is ever committed.
+# It serves a second database, SALES, kept in {second}, made first with
+# its owner ANN too.
 SERVER.HOST=127.0.0.1
 SERVER.PORT=17434
 SERVER.SOCKET={socket}
@@ -16,3 +18,4 @@ SERVER.SCRAM_WITHOUT_TLS=ON
 SERVER.LOGIN_DELAY_MS=0
 SERVER.SHUTDOWN_TIMEOUT_MS=100
 SERVER.PASSWORD_ITERATIONS=10000
+SERVER.DATABASES=SALES={second}

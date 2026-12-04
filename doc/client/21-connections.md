@@ -54,6 +54,7 @@ public final class Controls {
     public void ping() throws TurborelException;
     public void reset() throws TurborelException;
     public void changeUser(String user, Mechanism mechanism) throws TurborelException;
+    public void changeUser(String user, Mechanism mechanism, @Nullable String role) throws TurborelException;
 }
 
 public final class Canceller {
@@ -61,12 +62,15 @@ public final class Canceller {
     public void cancelWithin(Duration limit) throws TurborelException;
 }
 
-public record Offer(List<String> capabilities, List<Attribute> attributes, int compressFrom) {
+public record Offer(List<String> capabilities, List<Attribute> attributes, int compressFrom,
+        @Nullable String database, @Nullable String role) {
     public static final String APPLICATION = "application";
     public static Offer standard();
     public static Offer none();
     public Offer compressed();
     public Offer attribute(String name, String value);
+    public Offer database(@Nullable String name);
+    public Offer role(@Nullable String name);
 }
 
 package com.turborel.jdbc.internal.auth;
@@ -97,7 +101,23 @@ public final class TlsConfig {
     public static TlsConfig of(KeyStore trusted, @Nullable Identity identity) throws TurborelException;
     public static TlsConfig of(TrustManager[] trust, @Nullable Identity identity, boolean checkName)
             throws TurborelException;
-    public record Identity(List<X509Certificate> chain, PrivateKey key) {}
+    public TlsConfig offering(Offering offered) throws TurborelException;
+    public record Identity(List<X509Certificate> chain, PrivateKey key) {
+        public static Identity fromPem(String chain, String key) throws TurborelException;
+        public static Identity fromDer(List<byte[]> chain, byte[] key) throws TurborelException;
+        public static Identity fromKeyStore(KeyStore store, String alias, char[] password)
+                throws TurborelException;
+    }
+}
+public record Offering(boolean withTls12, List<String> groups) {
+    public static final Offering DEFAULT;          // TLS 1.3 alone, X25519MLKEM768, X25519, SECP256R1, SECP384R1
+    public static Offering of(@Nullable String leastVersion, @Nullable String keyExchange)
+            throws TurborelException;
+}
+public final class Credentials {
+    public Credentials(TlsConfig.Identity identity);
+    public TlsConfig.Identity identity();
+    public void replace(TlsConfig.Identity renewed);
 }
 public final class Roots {
     public static KeyStore of(@Nullable Path file, boolean platform, UnaryOperator<@Nullable String> environment)
@@ -136,7 +156,16 @@ path, or on Windows over a named pipe, as `\\.\pipe\turborel`;
 `Connect.tls` over TCP, then TLS on the same port, the server's
 certificate checked to be of `name`, which is sent as the server's name
 too. Each waits as `Timeouts.DEFAULT` says and asks for
-`Offer.standard()`. `Connect.to` connects to a `Target`, waiting as its
+`Offer.standard()`. An offer's `database` names the database Hello asks
+for, among those the server serves, and its `role` the role the session
+sets as it begins, over the user's default role, each read by the
+server as an identifier *(extension)*. A database not served is refused
+before the user is proved (08004), and a role not granted refuses the
+login (0P000). A Notice before Ready, as 01T03 of a default role passed
+over, is kept as any is. A server past its connections sends one Error
+before Hello and closes: a Hello that cannot be written reads that one
+frame and gives its Error. A refusal of 08T01, while the database is
+held REFUSED, is given whole, never retried. `Connect.to` connects to a `Target`, waiting as its
 timeouts say and asking for its offer. `Connection.open` logs in over a
 stream the program opened itself, which it bounds itself: its read
 timeout cannot be set, and it has no canceller. A program that opens a
@@ -155,7 +184,13 @@ cache.
 
 **TLS.** `TlsConfig.trusting` trusts the authorities of a PEM file;
 `presenting` also presents a certificate chain and key, the key as
-PKCS #8, PKCS #1 or SEC 1. `TlsConfig.of` takes a store of authorities,
+PKCS #8, PKCS #1 or SEC 1. An `Identity` held in memory is made of PEM,
+DER or a key store's entry, its key checked to be the first
+certificate's, and `Credentials` hold one for settings to present,
+`replace` renewing it for the connections made after (RULES.md D17).
+Each connection takes TLS 1.3 alone, or with 1.2 too, and offers the key
+exchange groups an `Offering` names, where the JDK can choose them, from
+JDK 20 (RULES.md D18). `TlsConfig.of` takes a store of authorities,
 as `Roots.of` makes of a file's, the platform's, or both, and an
 identity or none. The platform's are those of the files SSL_CERT_FILE
 and SSL_CERT_DIR name, if either is set, SSL_CERT_DIR a list of
@@ -192,7 +227,9 @@ cursors, temporary tables and settings gone, every setting told again,
 its user and cancel key kept. Granted `change-user`, `changeUser`
 authenticates the connection again as another user, answering each
 challenge as a login does, the session renewed as by a reset under a
-new cancel key, no transaction active after it.
+new cancel key, no transaction active after it. The new session begins
+with the new user's default role, or the role given, which needs `role`
+granted; a reset after sets that role again.
 
 **Ending.** `terminate` sends Terminate and waits for the server to
 close, at most the read timeout, else `TERMINATE_WITHIN`; the server
@@ -210,7 +247,10 @@ more, `isLost` saying so.
 | SQLCODE | SQLSTATE | When |
 |---|---|---|
 | -919 | 28000 | `Password`, or `Scram` not in the clear, over plain TCP, before connecting; the server refuses the user, the mechanism or the credentials, and closes |
-| -919 | 08004 | The server refuses the connection, as of a version it does not speak |
+| -919 | 08004 | The server refuses the connection, as of a version it does not speak, a database it does not serve, or past its connections, before Hello |
+| -919 | 08T01 | The server refuses the connection while its database is held REFUSED, never retried |
+| | 0P000 | A role the login or a change of user names, not granted; the connection closed |
+| -919 | 08001 | An identity held in memory of no certificate, of a key that cannot be read or is not the certificate's; an offering of a bad version or group list, or of groups the JDK cannot offer |
 | -919 | 08006 | The server cannot be reached; TLS's handshake fails; a wait runs out, the message saying the server did not answer in time; the server does not prove it knows the SCRAM verifier; a reply is longer than the connection takes; a file of certificates or a key cannot be read; the stream fails; `setReadTimeout` on a connection the program opened itself |
 | -920 | TB920 | The statement a `Canceller` cancelled |
 | -919 | 08006 | `ping`, `reset` or `changeUser` of a capability not granted, refused before anything is sent, the connection kept |
@@ -228,7 +268,7 @@ conn.terminate();
 ```
 
 ```
-turborel 0.0.0 (alpha), as ANN
+turborel 0.1.0, as ANN
 ```
 
 SCRAM-SHA-256-PLUS, over TLS:

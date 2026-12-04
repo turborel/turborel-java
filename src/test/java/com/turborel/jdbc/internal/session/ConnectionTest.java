@@ -35,7 +35,7 @@ class ConnectionTest {
                 new Script(Script.cat(Script.status("AUTHORIZATION", "ANN"), Script.ready(List.of("status", "ping"))));
         Connection connection = Connection.open(stream, "ann", new Trust(), Offer.standard());
         assertEquals("ANN", connection.authorization());
-        assertEquals("turborel 0.0.0 (alpha)", connection.server());
+        assertEquals("turborel 0.1.0", connection.server());
         assertEquals(java.util.Set.of("status", "ping"), connection.granted());
         assertEquals("ANN", connection.setting("AUTHORIZATION"));
         assertNull(connection.target());

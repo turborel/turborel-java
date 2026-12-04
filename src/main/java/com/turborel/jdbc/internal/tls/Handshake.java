@@ -67,11 +67,12 @@ public final class Handshake {
             if (!(created instanceof SSLSocket socket)) {
                 throw new IOException("the JDK made no TLS socket");
             }
+            SSLParameters parameters = socket.getSSLParameters();
             if (config.checksName()) {
-                SSLParameters parameters = socket.getSSLParameters();
                 parameters.setEndpointIdentificationAlgorithm(TlsConfig.CHECK_NAME);
-                socket.setSSLParameters(parameters);
             }
+            config.offering().apply(parameters, config.groups());
+            socket.setSSLParameters(parameters);
             socket.startHandshake();
             return socket;
         } catch (IOException e) {

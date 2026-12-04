@@ -42,7 +42,7 @@ class LoopbackTest {
                                             .string("ANN")
                                             .raw(new byte[16])
                                             .strings(List.of())
-                                            .string("turborel 0.0.0 (alpha)")
+                                            .string("turborel 0.1.0")
                                             .toByteArray()));
                 }
                 InputStream in = accepted.getInputStream();

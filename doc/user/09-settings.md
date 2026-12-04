@@ -27,7 +27,7 @@ try (Connection conn = settings.connect()) {
 ```
 
 ```
-turborel 0.0.0 (alpha), as ANN, over TLS: true
+turborel 0.1.0, as ANN, over TLS: true
 ```
 
 A password the settings give is proved by SCRAM-SHA-256. With no
@@ -75,18 +75,25 @@ default. A variable set but empty gives nothing.
 ## The connection URI
 
 ```text
-turborel://[<user>[:<password>]@][<host>[:<port>][,<host>[:<port>]]...][/][?<setting>=<value>[&<setting>=<value>]...]
+turborel://[<user>[:<password>]@][<host>[:<port>][,<host>[:<port>]]...][/[<database>]][?<setting>=<value>[&<setting>=<value>]...]
 ```
 
 Its parts are percent-encoded, so `p%40ss` is the password `p@ss` and
 `%2Frun%2Fturborel.sock` a Unix socket; an IPv6 address is written in
-brackets. A server serves one database, so the URI names none and has
-no path.
+brackets. The path names the database, of those the server serves, as
+the setting `database` does: the server reads it as an identifier, so
+`/sales` is SALES and `/%22Hr%22` is Hr. An empty path, or `/` alone,
+names none, the server's default. A database the server does not serve
+is refused as the connection opens (SQLSTATE 08004). The setting `role`
+names the role the session sets as it signs in, over the user's default
+role; one not granted refuses the connection (0P000).
 
 ```text
 turborel://ann@db1.example,db2.example:7500/?target=read-write&connect_timeout=5
 turborel://ann@%2Frun%2Fturborel.sock
 turborel://ann@[::1]:7422/?tls_mode=disable
+turborel://ann@db1.example/sales?tls_mode=verify-full
+turborel://bob@db1.example/?role=clerk
 ```
 
 ## The service file
@@ -223,7 +230,16 @@ platform's. The name checked is `server_name`, else the host's. Under
 `prefer`, a server reached whose TLS handshake fails is connected to
 again over plain TCP; one that cannot be reached is not tried twice.
 `tls_certificate` and `tls_key` name the client's certificate and key,
-presented in every mode that uses TLS.
+presented in every mode that uses TLS; a data source may present ones
+held in memory instead ([DataSource](../client/06-api-data-source.md)).
+
+TLS is 1.3 alone, unless `tls_least_version` is `1.2`, for a server
+that has no TLS 1.3. `tls_key_exchange` names the key exchange groups
+offered, in order, the hybrid X25519MLKEM768 first by default, then
+X25519, SECP256R1 and SECP384R1; `MLKEM1024` alone agrees keys by
+ML-KEM-1024 only. The JDK offers the groups of the list it has, and
+chooses groups only from JDK 20: before it, only the default list is
+taken, and the JDK offers its own ([Appendix C](../appendix/c-settings.md)).
 
 `channel_binding` says whether SCRAM binds its exchange to the TLS
 connection carrying it, so a server in the middle cannot relay it.
@@ -266,7 +282,7 @@ no user are refused with SQLSTATE 08001, before any connection:
 
 ```java
 for (String uri : List.of(
-        "turborel://ann@db1.example/inventory",
+        "turborel://ann@db1.example/inventory/2026",
         "turborel://ann@db1.example/?colour=red",
         "turborel://db1.example",
         "turborel://ann@db1.example:port")) {
@@ -279,7 +295,7 @@ for (String uri : List.of(
 ```
 
 ```
-08001: [CLIENT The connection URI] a connection URI names no database, so has no path, not /inventory
+08001: [CLIENT The connection URI] a connection URI's path names one database, not /inventory/2026
 08001: [CLIENT Where settings come from] colour is no connection setting
 08001: [CLIENT Where settings come from] no user is named: by the program, a service, or TURBOREL_USER
 08001: [CLIENT Where settings come from] host is port, no port

@@ -78,16 +78,17 @@ Routine[schema=ANN, name=RAISE_PAY] line 4, column 3
     N INTEGER = 0
 ```
 
+Each pause has a number, and a resume names the pause it lets go on.
 A step over runs the UPDATE and pauses at the next statement; continue
 lets the session run to its next breakpoint, or here to the end of its
 CALL, which completes in the first connection. The debugger then
 detaches.
 
 ```java
-debugger.resume(TurborelDebugger.Step.OVER);
+debugger.resume(pause.number(), TurborelDebugger.Step.OVER);
 TurborelDebugger.Pause next = ((TurborelDebugger.Event.Paused) debugger.waitForEvent(Duration.ofSeconds(10))).pause();
 System.out.println("line " + next.frames().get(0).line());
-debugger.resume(TurborelDebugger.Step.CONTINUE);
+debugger.resume(next.number(), TurborelDebugger.Step.CONTINUE);
 call.get();
 debugger.detach();
 ```
@@ -104,16 +105,18 @@ same frame, or of the one it returns to. `Step.OUT` pauses at the next
 statement of the frame this one returns to. `Step.CONTINUE` runs to a
 breakpoint, and `interrupt` pauses a running session at its next
 statement. A breakpoint may carry a condition over the frame's
-parameters and variables, and pauses only where it is true. The server
-judges it for the debugger as its connection waits between requests;
-the session waits at the breakpoint until then.
-`breakpoints` lists the breakpoints, `clearBreakpoint` clears one, and
-`stack` gives the paused session's frames again.
+parameters and variables, and pauses only where it is true. The session
+judges it where the breakpoint is hit; one it cannot judge pauses all
+the same, the pause's `failed` saying why. `breakpoints` lists the
+breakpoints, `clearBreakpoint` clears one, `stack` gives the paused
+session's frames again, and `text` a routine's whole text, which a
+breakpoint's lines count in.
 
 ## When a pause ends by itself
 
 A session paused longer than its setting DEBUGGER.PAUSE_TIMEOUT_MS goes
-on by itself, and the debugger hears `Event.TimedOut`. A statement
+on by itself, and the debugger hears `Event.TimedOut`; a resume of that
+pause after is refused. A statement
 cancelled while paused gives `Event.Cancelled`, and a session that ends
 gives `Event.Ended`, the debugger then detached.
 

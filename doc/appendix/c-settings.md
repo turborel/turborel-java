@@ -31,11 +31,20 @@ environment's, then the default.
 | `tls_certificate` | | A PEM file of the client's certificate chain, to present | none |
 | `tls_key` | | A PEM file of its private key | none |
 | `server_name` | | The name the server's certificate is checked against | the host's |
+| `tls_least_version` | | `1.2` or `1.3`, the least version of TLS taken | `1.3` |
+| `tls_key_exchange` | | The key exchange groups offered, by commas, in order, of X25519MLKEM768, SECP256R1MLKEM768, MLKEM768, MLKEM1024, X25519, SECP256R1 and SECP384R1, in any case | `X25519MLKEM768,X25519,SECP256R1,SECP384R1` |
+| `database` | TURBOREL_DATABASE | The database, of those the server serves, an identifier *(extension)* | none, the server's default |
+| `role` | TURBOREL_ROLE | The role the session sets as it signs in, as SET ROLE of it would *(extension)* | none, the user's default role |
 
 A variable set but empty gives nothing. A service's section cannot set
 `service` or `service_file`. The words of `tls_mode`, `channel_binding`,
 `target`, `load_balance` and `tls_system_roots` are written in lower
-case; another is refused (SQLSTATE 08001).
+case; another is refused (SQLSTATE 08001), as is a version not 1.2 or
+1.3, or a list of no group, of a name no group has or of a group twice.
+JSSE chooses the groups only from JDK 20, and offers those of the list
+it has: on JDK 17 to 19 only the default list is taken, and the JDK
+offers its own (RULES.md D18). No setting names a certificate held in
+memory ([DataSource](../client/06-api-data-source.md)).
 
 ## Pool settings
 

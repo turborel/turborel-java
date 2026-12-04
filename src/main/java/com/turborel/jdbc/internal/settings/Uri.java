@@ -100,11 +100,14 @@ public final class Uri {
         int slash = before.indexOf('/');
         String authority = slash < 0 ? before : before.substring(0, slash);
         String path = slash < 0 ? "" : before.substring(slash + 1);
-        if (!path.isEmpty()) {
+        if (path.contains("/")) {
             throw Invalid.setting(
-                    "[CLIENT The connection URI] a connection URI names no database, so has no path, not /" + path);
+                    "[CLIENT The connection URI] a connection URI's path names one database, not /" + path);
         }
         Options options = new Options();
+        if (!path.isEmpty()) {
+            options.set(Options.DATABASE, decode(path));
+        }
         int at = authority.lastIndexOf('@');
         String hosts = at < 0 ? authority : authority.substring(at + 1);
         if (at > 0) {

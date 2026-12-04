@@ -105,11 +105,18 @@ final class JdbcDebugger implements TurborelDebugger {
     }
 
     @Override
-    public void resume(Step step) throws SQLException {
+    public void resume(long pause, Step step) throws SQLException {
         asked(d -> {
-            d.resume(Debugging.Action.valueOf(step.name()));
+            d.resume(pause, Debugging.Action.valueOf(step.name()));
             return step;
         });
+    }
+
+    @Override
+    public Text text(RoutineKind kind, Routine routine) throws SQLException {
+        Debugging.Answer.Text t =
+                asked(d -> d.text(Debugging.Kind.valueOf(kind.name()), new TypeName(routine.schema(), routine.name())));
+        return new Text(routine(t.routine()), t.text());
     }
 
     @Override
@@ -148,7 +155,7 @@ final class JdbcDebugger implements TurborelDebugger {
                     named(f.variables()),
                     cursors));
         }
-        return new Pause(paused.breakpoint(), frames);
+        return new Pause(paused.number(), paused.breakpoint(), paused.failed(), frames);
     }
 
     private List<Variable> named(List<Debugging.Named> all) throws SQLException {

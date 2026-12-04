@@ -74,8 +74,21 @@ public final class Driver implements java.sql.Driver {
         if (!acceptsURL(url)) {
             return null;
         }
+        return connect(url, info, null);
+    }
+
+    /**
+     * A connection of {@code url} and {@code info}, presenting {@code credentials} held in memory if
+     * given.
+     */
+    static Connection connect(String url, @Nullable Properties info, @Nullable TurborelCredentials credentials)
+            throws SQLException {
         try {
-            return new JdbcConnection(settings(url, info).connect(), url);
+            Settings settings = settings(url, info);
+            if (credentials != null) {
+                settings.setCredentials(credentials.held());
+            }
+            return new JdbcConnection(settings.connect(), url);
         } catch (SQLException failure) {
             throw Errors.classed(failure);
         }

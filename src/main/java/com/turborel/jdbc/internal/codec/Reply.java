@@ -51,7 +51,7 @@ public sealed interface Reply {
      * @param authorization the session's authorization identifier
      * @param key the key that cancels the session's statements, the client's secret
      * @param capabilities the capabilities granted, in the order of the page's table
-     * @param server the server's product, as {@code turborel 0.0.0 (alpha)}
+     * @param server the server's product, as {@code turborel 0.1.0}
      */
     record Ready(String authorization, CancelKey key, List<String> capabilities, String server) implements Reply {
         /**

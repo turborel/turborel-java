@@ -281,7 +281,7 @@ class EdgesTest {
     void aConnectionToldLittle() throws SQLException {
         JdbcConnection c = connection();
         assertEquals(java.sql.Connection.TRANSACTION_READ_COMMITTED, c.getTransactionIsolation());
-        assertEquals("turborel 0.0.0 (alpha)", c.getMetaData().getDatabaseProductVersion());
+        assertEquals("turborel 0.1.0", c.getMetaData().getDatabaseProductVersion());
         c.setAutoCommit(false);
         c.setAutoCommit(true);
         c.setAutoCommit(true);

@@ -50,11 +50,42 @@ class LiveJdbcDebuggerTest {
     }
 
     /**
+     * Steps over from the pause of {@code pause}, to the next line; a second resume of that pause
+     * is refused; continues from the step's pause.
+     */
+    private static void stepOverThenContinue(TurborelDebugger d, long pause) throws SQLException {
+        d.resume(pause, TurborelDebugger.Step.OVER);
+        TurborelDebugger.Event stepped = Objects.requireNonNull(d.waitForEvent(WAIT));
+        TurborelDebugger.Frame second = top(stepped);
+        assertEquals(5L, second.line(), "a step over, to the next line");
+        assertEquals(
+                "TBD01",
+                assertThrows(SQLException.class, () -> d.resume(pause, TurborelDebugger.Step.CONTINUE))
+                        .getSQLState(),
+                "the first pause resumed already");
+        d.resume(
+                assertInstanceOf(TurborelDebugger.Event.Paused.class, stepped)
+                        .pause()
+                        .number(),
+                TurborelDebugger.Step.CONTINUE);
+    }
+
+    /** Asserts the procedure's text, of its breakpoint's routine, has its UPDATE at line 4. */
+    private static void assertTextOf(TurborelDebugger d, TurborelDebugger.Breakpoint set) throws SQLException {
+        TurborelDebugger.Text text =
+                d.text(TurborelDebugger.RoutineKind.PROCEDURE, new TurborelDebugger.Routine("", "DBG_RAISE"));
+        assertEquals(set.routine(), text.routine());
+        assertTrue(text.text().split("\n", -1)[3].trim().startsWith("UPDATE DBG_STAFF"), text.text());
+    }
+
+    /**
      * Verifies: [CLIENT Debugging routines] a connection's ID is another's to attach by; a
      * breakpoint set at a line of a procedure, listed; the target's CALL pauses there, the debugger
      * waiting with a time limit hears the pause with its frames, their parameters and variables,
-     * and reads it again; a step over pauses at the next line; continue lets the CALL complete; a
-     * wait with nothing to hear gives none; detach ends it ([PROTOCOL Debug 'V']).
+     * and reads it again, its number the same; the procedure's text, which its lines count in; a
+     * step over from that pause pauses at the next line, and a second resume of the first pause is
+     * refused (TBD01); continue lets the CALL complete; a wait with nothing to hear gives none;
+     * detach ends it ([PROTOCOL Debug 'V']).
      */
     @Test
     void aProcedureIsDebugged()
@@ -76,7 +107,11 @@ class LiveJdbcDebuggerTest {
             assertEquals(List.of(set), d.breakpoints());
             assertNull(d.waitForEvent(Duration.ofMillis(200)), "nothing yet");
             Future<Boolean> call = runner.submit(() -> s.execute("CALL DBG_RAISE(10)"));
-            TurborelDebugger.Frame first = top(Objects.requireNonNull(d.waitForEvent(WAIT)));
+            TurborelDebugger.Event heard = Objects.requireNonNull(d.waitForEvent(WAIT));
+            long pause = assertInstanceOf(TurborelDebugger.Event.Paused.class, heard)
+                    .pause()
+                    .number();
+            TurborelDebugger.Frame first = top(heard);
             assertEquals(4L, first.line());
             assertTrue(first.visible());
             assertEquals("PCT", first.parameters().get(0).name());
@@ -87,10 +122,9 @@ class LiveJdbcDebuggerTest {
             TurborelDebugger.Pause again = d.stack();
             assertNotNull(again);
             assertEquals(set.number(), again.breakpoint());
-            d.resume(TurborelDebugger.Step.OVER);
-            TurborelDebugger.Frame second = top(Objects.requireNonNull(d.waitForEvent(WAIT)));
-            assertEquals(5L, second.line(), "a step over, to the next line");
-            d.resume(TurborelDebugger.Step.CONTINUE);
+            assertEquals(pause, again.number());
+            assertTextOf(d, set);
+            stepOverThenContinue(d, pause);
             call.get(WAIT.toSeconds(), TimeUnit.SECONDS);
             assertNull(d.stack(), "running again");
             d.clearBreakpoint(set.number());
@@ -112,7 +146,7 @@ class LiveJdbcDebuggerTest {
             TurborelDebugger d = debugger(watching);
             SQLException none = assertThrows(SQLException.class, () -> d.attach(4_000_000_000L));
             assertEquals("08003", none.getSQLState());
-            SQLException state = assertThrows(SQLException.class, () -> d.resume(TurborelDebugger.Step.INTO));
+            SQLException state = assertThrows(SQLException.class, () -> d.resume(1, TurborelDebugger.Step.INTO));
             assertEquals("TBD01", state.getSQLState());
             assertEquals(-910, state.getErrorCode());
             assertTrue(watching.isValid(0), "the session goes on");

@@ -18,6 +18,7 @@ public class TurborelDataSource implements DataSource {
     private String url = "jdbc:turborel://";
     private final Properties settings = new Properties();
     private @Nullable PrintWriter logWriter;
+    private @Nullable TurborelCredentials credentials;
 
     /** A data source of the URL {@code jdbc:turborel://}, to be set. */
     public TurborelDataSource() {
@@ -79,13 +80,26 @@ public class TurborelDataSource implements DataSource {
         settings.setProperty("password", password);
     }
 
+    /**
+     * Presents a certificate chain and key held in memory, in place of the files of {@code
+     * tls_certificate} and {@code tls_key}, for each connection made after *(extension)*.
+     *
+     * @param held the credentials, or none
+     */
+    public void setCredentials(@Nullable TurborelCredentials held) {
+        credentials = held;
+    }
+
     @Override
     public Connection getConnection() throws SQLException {
-        Connection made = new Driver().connect(url, settings);
-        if (made == null) {
+        return made(settings);
+    }
+
+    private Connection made(Properties given) throws SQLException {
+        if (!new Driver().acceptsURL(url)) {
             throw Errors.misuse(url + " is no URL of the driver: it begins " + Driver.PREFIX);
         }
-        return made;
+        return Driver.connect(url, given, credentials);
     }
 
     @Override
@@ -94,11 +108,7 @@ public class TurborelDataSource implements DataSource {
         given.putAll(settings);
         given.setProperty("user", username);
         given.setProperty("password", password);
-        Connection made = new Driver().connect(url, given);
-        if (made == null) {
-            throw Errors.misuse(url + " is no URL of the driver: it begins " + Driver.PREFIX);
-        }
-        return made;
+        return made(given);
     }
 
     @Override

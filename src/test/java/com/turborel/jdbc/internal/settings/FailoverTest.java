@@ -205,7 +205,7 @@ class FailoverTest {
                                             .string("ANN")
                                             .raw(new byte[16])
                                             .strings(List.of())
-                                            .string("turborel 0.0.0 (alpha)")
+                                            .string("turborel 0.1.0")
                                             .toByteArray()));
                     InputStream in = accepted.getInputStream();
                     while (in.read() >= 0) {
@@ -251,5 +251,85 @@ class FailoverTest {
             assertEquals("28000", unbound.getSQLState(), "binding required, and TLS fell back to plain TCP");
             bound.join();
         }
+    }
+
+    /** A server on loopback that answers one connection with an Error of {@code sqlstate}, then closes it. */
+    private static Thread refuses(ServerSocket server, String sqlstate) {
+        Thread thread = new Thread(() -> {
+            try (Socket accepted = server.accept()) {
+                accepted.getOutputStream()
+                        .write(Frames.frame(
+                                (byte) 'E',
+                                new Writer()
+                                        .bits32(-919)
+                                        .string(sqlstate)
+                                        .string("refused")
+                                        .flag(false)
+                                        .flag(false)
+                                        .flag(false)
+                                        .toByteArray()));
+            } catch (IOException | TurborelException ended) {
+                // The client closed, or the test ended the server.
+            }
+        });
+        thread.start();
+        return thread;
+    }
+
+    /**
+     * Verifies: [PROTOCOL A refusal not to be retried] a server's 08T01, while its database is held
+     * REFUSED, is given whole at once, no next host tried; a server's 08004, connect again, leaves
+     * the next host tried, which is kept.
+     */
+    @Test
+    void aRefusalNotToBeRetriedTriesNoNextHost() throws IOException, TurborelException, InterruptedException {
+        try (ServerSocket first = new ServerSocket(0, 2, InetAddress.getLoopbackAddress());
+                ServerSocket second = new ServerSocket(0, 2, InetAddress.getLoopbackAddress())) {
+            String hosts = "127.0.0.1:" + first.getLocalPort() + ",127.0.0.1:" + second.getLocalPort();
+            Thread held = refuses(first, "08T01");
+            TurborelException refused = assertThrows(
+                    TurborelException.class,
+                    () -> settings("turborel://ann@" + hosts + "/?tls_mode=disable")
+                            .connect());
+            assertEquals("08T01", refused.getSQLState(), refused.getMessage());
+            assertEquals(0, refused.getSuppressed().length, "given whole, no other host named");
+            held.join();
+            second.setSoTimeout(200);
+            assertThrows(java.net.SocketTimeoutException.class, second::accept, "the second host was not tried");
+            Thread again = refuses(first, "08004");
+            Thread kept = readyOnce(second);
+            try (Connection c =
+                    settings("turborel://ann@" + hosts + "/?tls_mode=disable").connect()) {
+                assertEquals("ANN", c.authorization(), "the next host tried after 08004");
+            }
+            again.join();
+            kept.join();
+        }
+    }
+
+    /** A server on loopback that answers one connection with Ready and reads until the client closes. */
+    private static Thread readyOnce(ServerSocket server) throws IOException {
+        server.setSoTimeout(0);
+        Thread thread = new Thread(() -> {
+            try (Socket accepted = server.accept()) {
+                accepted.getOutputStream()
+                        .write(Frames.frame(
+                                (byte) 'R',
+                                new Writer()
+                                        .string("ANN")
+                                        .raw(new byte[16])
+                                        .strings(List.of())
+                                        .string("turborel 0.1.0")
+                                        .toByteArray()));
+                InputStream in = accepted.getInputStream();
+                while (in.read() >= 0) {
+                    // Read until the client closes.
+                }
+            } catch (IOException | TurborelException ended) {
+                // The client closed, or the test ended the server.
+            }
+        });
+        thread.start();
+        return thread;
     }
 }

@@ -15,6 +15,8 @@ import com.turborel.jdbc.internal.session.Connect;
 import com.turborel.jdbc.internal.session.Connection;
 import com.turborel.jdbc.internal.session.Offer;
 import com.turborel.jdbc.internal.session.Outcome;
+import com.turborel.jdbc.internal.tls.Credentials;
+import com.turborel.jdbc.internal.tls.TlsConfig;
 import com.turborel.jdbc.internal.transport.Target;
 import com.turborel.jdbc.internal.transport.Timeouts;
 import com.turborel.jdbc.testing.Certificates;
@@ -341,5 +343,32 @@ class LiveSettingsTest {
                                 + "&server_name=localhost")
                         .connect());
         assertTrue(String.valueOf(untrusted.getMessage()).contains("handshake"), untrusted.getMessage());
+    }
+
+    /**
+     * Verifies: [CLIENT A certificate held in memory] settings present a certificate chain and key
+     * held in memory in place of the files, proving the user by {@code certificate}; replaced, the
+     * connections made after present the new one; over TLS 1.3 alone, of the default groups, or
+     * with TLS 1.2 allowed too and, where the JDK chooses groups, a group named ([CLIENT Versions
+     * and key exchange]).
+     */
+    @Test
+    void aCertificateHeldInMemoryIsPresented() throws TurborelException, IOException {
+        LiveServer server = LiveServer.get();
+        Certificates ann = server.certificates();
+        Credentials held = new Credentials(TlsConfig.Identity.fromPem(
+                java.nio.file.Files.readString(ann.clientChain()), java.nio.file.Files.readString(ann.clientKey())));
+        Settings presenting = settings("turborel://ann@" + AT + "/?tls_mode=require");
+        presenting.setCredentials(held);
+        try (Connection proved = presenting.connect()) {
+            assertEquals(LiveServer.OWNER, proved.authorization());
+        }
+        held.replace(held.identity());
+        String groups = Runtime.version().feature() >= 20 ? "&tls_key_exchange=X25519" : "";
+        Settings older = settings("turborel://ann@" + AT + "/?tls_mode=require&tls_least_version=1.2" + groups);
+        older.setCredentials(held);
+        try (Connection proved = older.connect()) {
+            assertEquals(LiveServer.OWNER, proved.authorization());
+        }
     }
 }

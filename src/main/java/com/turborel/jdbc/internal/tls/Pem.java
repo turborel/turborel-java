@@ -59,17 +59,29 @@ public final class Pem {
      * @throws TurborelException a connection failure if it cannot be read or holds none
      */
     public static List<X509Certificate> certificates(Path path) throws TurborelException {
+        return certificates(path.toString(), text(path));
+    }
+
+    /**
+     * The certificates of PEM text.
+     *
+     * @param source what the text is, as a failure names it
+     * @param text the text
+     * @return its certificates, in order; at least one
+     * @throws TurborelException a connection failure if it holds none, or one that cannot be read
+     */
+    static List<X509Certificate> certificates(String source, String text) throws TurborelException {
         List<X509Certificate> found = new ArrayList<>();
         try {
             CertificateFactory factory = CertificateFactory.getInstance("X.509");
-            for (byte[] der : blocks(path, CERTIFICATE)) {
+            for (byte[] der : blocks(text, CERTIFICATE)) {
                 found.add((X509Certificate) factory.generateCertificate(new ByteArrayInputStream(der)));
             }
         } catch (GeneralSecurityException e) {
-            throw unreadable(path, String.valueOf(e.getMessage()));
+            throw unreadable(source, String.valueOf(e.getMessage()));
         }
         if (found.isEmpty()) {
-            throw Broken.connection("[CLIENT Connecting] " + path + " holds no certificate");
+            throw Broken.connection("[CLIENT Connecting] " + source + " holds no certificate");
         }
         return found;
     }
@@ -82,38 +94,73 @@ public final class Pem {
      * @throws TurborelException a connection failure if it cannot be read or holds no key
      */
     public static PrivateKey privateKey(Path path) throws TurborelException {
-        String text = text(path);
+        return privateKey(path.toString(), text(path));
+    }
+
+    /**
+     * The private key of PEM text.
+     *
+     * @param source what the text is, as a failure names it
+     * @param text the text
+     * @return the key
+     * @throws TurborelException a connection failure if it holds no key, or one that cannot be read
+     */
+    static PrivateKey privateKey(String source, String text) throws TurborelException {
         Matcher m = BLOCK.matcher(text);
         while (m.find()) {
             byte[] der = Base64.getMimeDecoder().decode(m.group(BODY));
             String label = m.group(LABEL);
             if (label.equals(PKCS8)) {
-                return pkcs8(path, der);
+                return pkcs8(source, der);
             }
             if (label.equals(RSA)) {
-                return pkcs8(path, Der.rsaToPkcs8(der));
+                return pkcs8(source, Der.rsaToPkcs8(der));
             }
             if (label.equals(EC)) {
-                return pkcs8(path, Der.ecToPkcs8(der));
+                return pkcs8(source, Der.ecToPkcs8(der));
             }
         }
-        throw Broken.connection("[CLIENT Connecting] " + path + " holds no private key");
+        throw Broken.connection("[CLIENT Connecting] " + source + " holds no private key");
     }
 
-    private static PrivateKey pkcs8(Path path, byte[] der) throws TurborelException {
+    /**
+     * A private key of DER, PKCS #8, PKCS #1 of RSA or SEC 1 of EC.
+     *
+     * @param source what it is, as a failure names it
+     * @param der its bytes
+     * @return the key
+     * @throws TurborelException a connection failure if it is of none of them
+     */
+    static PrivateKey privateKey(String source, byte[] der) throws TurborelException {
+        try {
+            return pkcs8(source, der);
+        } catch (TurborelException notPkcs8) {
+            try {
+                return pkcs8(source, Der.rsaToPkcs8(der));
+            } catch (TurborelException notPkcs1) {
+                try {
+                    return pkcs8(source, Der.ecToPkcs8(der));
+                } catch (TurborelException notSec1) {
+                    throw notPkcs8;
+                }
+            }
+        }
+    }
+
+    private static PrivateKey pkcs8(String source, byte[] der) throws TurborelException {
         for (String algorithm : ALGORITHMS) {
             try {
                 return KeyFactory.getInstance(algorithm).generatePrivate(new PKCS8EncodedKeySpec(der));
             } catch (GeneralSecurityException notThisOne) {
-                // Tried as the next algorithm; the file's key is of one of them.
+                // Tried as the next algorithm; the key is of one of them.
             }
         }
-        throw unreadable(path, "its private key is of no algorithm the JDK reads");
+        throw unreadable(source, "its private key is of no algorithm the JDK reads");
     }
 
-    private static List<byte[]> blocks(Path path, String label) throws TurborelException {
+    private static List<byte[]> blocks(String text, String label) {
         List<byte[]> found = new ArrayList<>();
-        Matcher m = BLOCK.matcher(text(path));
+        Matcher m = BLOCK.matcher(text);
         while (m.find()) {
             if (m.group(LABEL).equals(label)) {
                 found.add(Base64.getMimeDecoder().decode(m.group(BODY)));
@@ -126,11 +173,11 @@ public final class Pem {
         try {
             return Files.readString(path, StandardCharsets.US_ASCII);
         } catch (IOException e) {
-            throw unreadable(path, String.valueOf(e.getMessage()));
+            throw unreadable(path.toString(), String.valueOf(e.getMessage()));
         }
     }
 
-    private static TurborelException unreadable(Path path, String why) {
-        return Broken.connection("[CLIENT Connecting] cannot read " + path + ": " + why);
+    private static TurborelException unreadable(String source, String why) {
+        return Broken.connection("[CLIENT Connecting] cannot read " + source + ": " + why);
     }
 }

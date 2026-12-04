@@ -34,15 +34,47 @@ public final class TlsConfig {
     /** The alias of the client's key in its key store. */
     private static final String IDENTITY = "identity";
 
+    /** What an identity read from memory is called, as a failure names it. */
+    private static final String MEMORY = "the identity held in memory";
+
+    /** The SQLSTATE of an identity refused as it is made, before any connection: unable to connect. */
+    private static final String UNABLE_TO_CONNECT = "08001";
+
     /** The password of the key store held in memory alone. */
     private static final char[] IN_MEMORY = new char[0];
 
     private final SSLContext context;
     private final boolean checkName;
+    private final Offering offering;
+    private final String[] groups;
 
-    private TlsConfig(SSLContext context, boolean checkName) {
+    private TlsConfig(SSLContext context, boolean checkName, Offering offering) throws TurborelException {
         this.context = context;
         this.checkName = checkName;
+        this.offering = offering;
+        this.groups = offering.namedGroups(context);
+    }
+
+    /**
+     * As it is, taking the versions and offering the groups {@code offered} says ([CLIENT Versions
+     * and key exchange]).
+     *
+     * @param offered the versions and groups
+     * @return the configuration
+     * @throws TurborelException SQLSTATE 08001 where the JDK cannot offer them
+     */
+    public TlsConfig offering(Offering offered) throws TurborelException {
+        return new TlsConfig(context, checkName, offered);
+    }
+
+    /** The versions and groups it offers. */
+    Offering offering() {
+        return offering;
+    }
+
+    /** JSSE's names of the groups it offers, empty for the JDK's own. */
+    String[] groups() {
+        return groups.clone();
     }
 
     /**
@@ -121,7 +153,7 @@ public final class TlsConfig {
         try {
             SSLContext context = SSLContext.getInstance(PROTOCOL);
             context.init(identity == null ? null : identity.managers(), trust.clone(), null);
-            return new TlsConfig(context, checkName);
+            return new TlsConfig(context, checkName, Offering.DEFAULT);
         } catch (GeneralSecurityException e) {
             throw Broken.connection("[CLIENT Connecting] cannot make TLS: " + e.getMessage());
         }
@@ -213,6 +245,102 @@ public final class TlsConfig {
          */
         public Identity {
             chain = List.copyOf(chain);
+        }
+
+        /**
+         * An identity of a certificate chain and key held in memory as PEM, the chain the client's
+         * own first, the key PKCS #8, PKCS #1 or SEC 1 ([CLIENT A certificate held in memory]).
+         *
+         * @param chain the chain's PEM
+         * @param key the key's PEM
+         * @return the identity
+         * @throws TurborelException SQLSTATE 08001 of a chain of no certificate, a key that cannot be
+         *     read, or a key not the first certificate's
+         */
+        public static Identity fromPem(String chain, String key) throws TurborelException {
+            try {
+                return checked(Pem.certificates(MEMORY, chain), Pem.privateKey(MEMORY, key));
+            } catch (TurborelException unread) {
+                throw refused(unread.getMessage());
+            }
+        }
+
+        /**
+         * An identity of certificates and a key held in memory as DER, the chain the client's own
+         * first, the key PKCS #8, PKCS #1 or SEC 1.
+         *
+         * @param chain each certificate's DER
+         * @param key the key's DER
+         * @return the identity
+         * @throws TurborelException SQLSTATE 08001 as {@link #fromPem}'s
+         */
+        public static Identity fromDer(List<byte[]> chain, byte[] key) throws TurborelException {
+            List<X509Certificate> read = new java.util.ArrayList<>();
+            try {
+                java.security.cert.CertificateFactory factory =
+                        java.security.cert.CertificateFactory.getInstance("X.509");
+                for (byte[] der : chain) {
+                    read.add((X509Certificate) factory.generateCertificate(new java.io.ByteArrayInputStream(der)));
+                }
+                return checked(read, Pem.privateKey(MEMORY, key));
+            } catch (GeneralSecurityException | TurborelException unread) {
+                throw refused(unread.getMessage());
+            }
+        }
+
+        /**
+         * The identity of a key entry of a key store, as one the platform's keychain or a PKCS #12
+         * file loaded into memory gives.
+         *
+         * @param store the store, loaded
+         * @param alias the entry's alias
+         * @param password the entry's password
+         * @return the identity
+         * @throws TurborelException SQLSTATE 08001 of an alias of no key entry, or as {@link #fromPem}'s
+         */
+        public static Identity fromKeyStore(KeyStore store, String alias, char[] password) throws TurborelException {
+            try {
+                if (!(store.getKey(alias, password) instanceof PrivateKey key)) {
+                    throw refused("[CLIENT A certificate held in memory] the key store has no private key " + alias);
+                }
+                Certificate[] chain = store.getCertificateChain(alias);
+                List<X509Certificate> read = new java.util.ArrayList<>();
+                for (Certificate each : chain == null ? new Certificate[0] : chain) {
+                    if (each instanceof X509Certificate x509) {
+                        read.add(x509);
+                    }
+                }
+                return checked(read, key);
+            } catch (GeneralSecurityException unread) {
+                throw refused(
+                        "[CLIENT A certificate held in memory] cannot read the key store: " + unread.getMessage());
+            }
+        }
+
+        /**
+         * An identity of a chain and key, refused where the chain has no certificate, a certificate
+         * is not of X.509 or the key is not the first certificate's.
+         */
+        static Identity checked(List<X509Certificate> chain, PrivateKey key) throws TurborelException {
+            if (chain.isEmpty()) {
+                throw refused("[CLIENT A certificate held in memory] a chain of no certificate");
+            }
+            X509Certificate own = chain.get(0);
+            if (!Keys.pair(key, own.getPublicKey())) {
+                throw refused("[CLIENT A certificate held in memory] the private key held in memory is not the key of"
+                        + " the certificate of " + own.getSubjectX500Principal().getName());
+            }
+            return new Identity(chain, key);
+        }
+
+        private static TurborelException refused(@Nullable String why) {
+            return new TurborelException(Broken.SQLCODE, UNABLE_TO_CONNECT, String.valueOf(why));
+        }
+
+        /** Names its certificate, never its key. */
+        @Override
+        public String toString() {
+            return "Identity[" + chain.get(0).getSubjectX500Principal().getName() + "]";
         }
 
         javax.net.ssl.KeyManager[] managers() throws GeneralSecurityException {

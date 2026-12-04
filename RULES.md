@@ -59,6 +59,8 @@ Each is told in full in [§7](#7-the-decisions).
 | D14 | JDBC's types are mapped from each column's declared type, else as the server sends it |
 | D15 | The routine debugger is the driver's own interface, reached through `TurborelConnection` |
 | D16 | `close` rolls back a transaction open before it sends Terminate; `abort` only drops the connection |
+| D17 | A certificate and key held in memory are `TurborelCredentials`, which a `TurborelDataSource` presents |
+| D18 | The key exchange groups are chosen where the JDK can, from JDK 20; before it, only the default list is taken |
 
 ---
 
@@ -402,8 +404,8 @@ heading of the section that says it, as printed:
 - `[PROTOCOL <heading>]`, a heading of The Native Protocol,
   `doc/client/05-protocol.md`, as `[PROTOCOL Frames]`;
 - `[CLIENT <heading>]`, a heading of The Client Library,
-  `doc/client/02-library.md`, or of Settings, Pipelines and Pools,
-  `doc/client/02-library-connections.md`, which share no heading, as
+  `doc/client/03-library.md`, or of Connection Settings, Pipelines and Pools,
+  `doc/client/04-library-connections.md`, which share no heading, as
   `[CLIENT Pipelines]`;
 - `[DESIGN] D<n>`, a decision of this file;
 - `[TOOL] R-<id>`, a rule the checks tool holds, for the tool's own
@@ -421,7 +423,7 @@ a test cites by its Javadoc comment, beginning `Verifies:`.
 
 The protocol's sample frames, `doc/client/05-protocol-frames.tsv`, are
 copied into the tests' resources at a commit of Turborel's main, at
-45cb0d7f now, beside the code that reads them
+3a07189e now, beside the code that reads them
 (`src/test/resources/com/turborel/jdbc/internal/codec`). Copying them,
 rather than reading main's file as the tests run, keeps each run's
 outcome the commit's own; a change of the file comes in a commit that
@@ -633,15 +635,43 @@ well. The low-level client's `terminate` stays turborel-client's, ending
 the session as SESSION.COMMIT_AT_END says; its `close`, and a pool's,
 drop the connection.
 
+#### D17. A certificate and key held in memory are `TurborelCredentials`, which a `TurborelDataSource` presents
+
+A program may hold its client certificate and key in memory, as a key
+store from the platform's keychain or a short-lived certificate a
+credential helper gives (`[CLIENT A certificate held in memory]`). No
+URL, setting or property names one, as each is text a program may log.
+So the driver takes them as `TurborelCredentials`, in the exported
+package, of a `KeyStore` entry, of PEM or of DER, the key checked to be
+the first certificate's, and `TurborelDataSource.setCredentials`
+presents them in place of `tls_certificate` and `tls_key`. They are
+shared, so `replace` reaches every connection made after, as
+turborel-client's `Credentials::replace` does. The low-level settings
+take the same as `Settings.setCredentials`. Neither `toString` shows the
+key. A `PrivateKey` is the JDK's to keep, so the driver cannot wipe it.
+
+#### D18. The key exchange groups are chosen where the JDK can, from JDK 20; before it, only the default list is taken
+
+`tls_key_exchange` names the groups a connection offers
+(`[CLIENT Versions and key exchange]`). JSSE chooses them only from JDK
+20, by `SSLParameters.setNamedGroups`, which the driver finds by name as
+it is compiled for release 17. There, of the groups asked, those the JDK
+enables are offered in their order, and a list the JDK has none of is
+refused with 08001 before any connection; JSSE names the groups as
+Turborel does, in another case. JDK 17 to 19 offer their own groups, so
+there the default list is taken and any other refused with 08001, as the
+driver cannot keep it. The ML-KEM groups are offered only by a JDK that
+has them. TLS 1.3 alone is taken unless `tls_least_version` is 1.2.
+
 ---
 
 ## 8. References
 
 - Turborel, `doc/client/05-protocol.md`, *The Native Protocol*,
   version 1: the requirements of the codec and every message.
-- Turborel, `doc/client/02-library.md`, *The Client Library*, and
-  `doc/client/02-library-connections.md`, *Settings, Pipelines and
-  Pools*, and the crates turborel-client and turborel-protocol: the
+- Turborel, `doc/client/03-library.md`, *The Client Library*, and
+  `doc/client/04-library-connections.md`, *Connection Settings,
+  Pipelines and Pools*, and the crates turborel-client and turborel-protocol: the
   features to match, and the reference where the spec is silent or
   differs.
 - Turborel, `RULES.md` D89, the JSON value's binary tree, and D184, the

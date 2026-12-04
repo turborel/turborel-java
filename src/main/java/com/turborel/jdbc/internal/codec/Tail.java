@@ -2,6 +2,7 @@ package com.turborel.jdbc.internal.codec;
 
 import com.turborel.jdbc.TurborelException;
 import java.util.Arrays;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A message's tail, the fields version 1 gained after a message's first form: a tag and its
@@ -36,6 +37,26 @@ public final class Tail {
 
     /** Tag 20, a CALL's procedure and each {@code ?}'s parameter mode, of a Prepared. */
     public static final int CALLED = 20;
+
+    /** Tag 21, the database a connection is of, of a Hello. */
+    public static final int DATABASE = 21;
+
+    /** Tag 22, the role a session sets as it begins, of a Hello and a ChangeUser. */
+    public static final int ROLE = 22;
+
+    /**
+     * Writes a tail field of a name, its tag then the name, where one is given.
+     *
+     * @param w where it is written
+     * @param tag its tag
+     * @param name the name, or none
+     * @throws TurborelException if the name is not Unicode
+     */
+    static void name(Writer w, int tag, @Nullable String name) throws TurborelException {
+        if (name != null) {
+            w.u8(tag).string(name);
+        }
+    }
 
     /** What {@link #next} gives at the end of the body. */
     public static final int END = -1;

@@ -46,7 +46,8 @@ class LiveDebuggerTest {
     /**
      * Verifies: [CLIENT Debugging routines] a running target is interrupted, pausing at its next
      * statement at the end of a step; a cancel of its statement while it is paused ends the pause,
-     * the debugger told so, and the statement fails (SQLSTATE TB920).
+     * the debugger told so, and the statement fails (SQLSTATE TB920); once detached, another
+     * connection attaches at once ([PROTOCOL Debug 'V']).
      */
     @Test
     void aRunningTargetIsInterruptedAndCancelled() throws TurborelException, IOException, InterruptedException {
@@ -73,16 +74,22 @@ class LiveDebuggerTest {
                     assertThrows(ExecutionException.class, () -> call.get(WAIT.toSeconds(), TimeUnit.SECONDS));
             assertEquals("TB920", ((TurborelException) Objects.requireNonNull(failed.getCause())).getSQLState());
             d.detach();
+            try (Connection next = connected()) {
+                next.debugger().attach(target.debugger().id());
+                next.debugger().detach();
+            }
         } finally {
             runner.shutdownNow();
         }
     }
 
     /**
-     * Verifies: [CLIENT Debugging routines] a breakpoint whose condition is false pauses nothing, one
-     * whose condition is true pauses where it is true; a pause longer than
-     * DEBUGGER.PAUSE_TIMEOUT_MS, set for the database a while, goes on by itself, the debugger told
-     * it timed out; a target's session that ends detaches its debugger, which is told so.
+     * Verifies: [CLIENT Debugging routines] the target judges a breakpoint's condition where it is
+     * hit: false, nothing pauses, even under a pause timeout far shorter than a round trip; true,
+     * the pause is told with its number; one that cannot be judged pauses all the same, its error
+     * carried; a pause longer than DEBUGGER.PAUSE_TIMEOUT_MS goes on by itself, and a resume of it
+     * after is refused (TBD01); a target's session that ends detaches its debugger, which is told
+     * so, and a Detach after succeeds once ([PROTOCOL Debug 'V']).
      */
     @Test
     void conditionsAndPausesThatEndByThemselves()
@@ -92,36 +99,41 @@ class LiveDebuggerTest {
             Connection target = connected();
             target.setAutocommit(true);
             target.statements().query(LONG.replace("DBG_LONG", "DBG_SHORT"));
+            target.statements().query("SET DATABASE DEBUGGER.PAUSE_TIMEOUT_MS = 300");
             Debugger d = watching.debugger();
             d.attach(target.debugger().id());
             TypeName routine = new TypeName("", "DBG_SHORT");
             Debugging.Breakpoint never = d.breakAt(Debugging.Kind.PROCEDURE, routine, 5, "I < 0");
             runner.submit(() -> target.statements().query("CALL DBG_SHORT(10)"))
                     .get(WAIT.toSeconds(), TimeUnit.SECONDS);
-            assertNull(d.waitFor(Duration.ofMillis(200)), "the condition false");
+            assertNull(d.waitFor(Duration.ofMillis(200)), "the condition false, judged in the target");
             d.clear(never.number());
             Debugging.Breakpoint third = d.breakAt(Debugging.Kind.PROCEDURE, routine, 5, "I = 3");
             Future<Outcome> call = runner.submit(() -> target.statements().query("CALL DBG_SHORT(10)"));
-            Debugging.Paused paused = assertInstanceOf(Debugging.Event.Pause.class, d.waitFor(WAIT))
-                    .paused();
+            Debugging.Paused paused = paused(d.waitFor(WAIT));
             assertEquals(third.number(), paused.breakpoint());
-            Debugging.Frame top = paused.frames().get(paused.frames().size() - 1);
+            assertNull(paused.failed());
             assertEquals(
                     new Value.Exact(BigInteger.valueOf(3), 0),
-                    top.variables().get(0).value());
-            d.resume(Debugging.Action.CONTINUE);
+                    top(paused).variables().get(0).value());
+            d.resume(paused.number(), Debugging.Action.CONTINUE);
             call.get(WAIT.toSeconds(), TimeUnit.SECONDS);
             d.clear(third.number());
-            target.statements().query("SET DATABASE DEBUGGER.PAUSE_TIMEOUT_MS = 300");
-            d.breakAt(Debugging.Kind.PROCEDURE, routine, 5, null);
+            d.breakAt(Debugging.Kind.PROCEDURE, routine, 5, "NOWHERE = 1");
             call = runner.submit(() -> target.statements().query("CALL DBG_SHORT(1)"));
-            assertInstanceOf(Debugging.Event.Pause.class, d.waitFor(WAIT));
+            Debugging.Paused failing = paused(d.waitFor(WAIT));
+            assertTrue(failing.failed() != null, "a condition not judged pauses, its error carried");
+            assertTrue(failing.number() > paused.number(), "pauses counted");
             assertInstanceOf(Debugging.Event.TimedOut.class, d.waitFor(WAIT));
+            assertEquals(
+                    "TBD01",
+                    assertThrows(TurborelException.class, () -> d.resume(failing.number(), Debugging.Action.CONTINUE))
+                            .getSQLState(),
+                    "a resume of a pause that timed out");
             call.get(WAIT.toSeconds(), TimeUnit.SECONDS);
             target.terminate();
             assertInstanceOf(Debugging.Event.Ended.class, d.waitFor(WAIT));
-            assertEquals(
-                    "TBD01", assertThrows(TurborelException.class, d::detach).getSQLState(), "detached");
+            d.detach();
         } finally {
             runner.shutdownNow();
             try (Connection owner = connected()) {
@@ -149,13 +161,13 @@ class LiveDebuggerTest {
             d.attach(target.debugger().id());
             d.breakAt(Debugging.Kind.PROCEDURE, new TypeName("", "DBG_OUTER"), 6, null);
             Future<Outcome> call = runner.submit(() -> target.statements().query("CALL DBG_OUTER(21)"));
-            Debugging.Frame outer = innermost(d.waitFor(WAIT));
+            Debugging.Paused atCall = paused(d.waitFor(WAIT));
+            Debugging.Frame outer = top(atCall);
             assertEquals(6L, outer.line());
             assertEquals(
                     List.of(new Debugging.Cursor("C", true, "SELECT 1 FROM (VALUES (1)) AS T (A)")), outer.cursors());
-            d.resume(Debugging.Action.INTO);
-            Debugging.Paused into = assertInstanceOf(Debugging.Event.Pause.class, d.waitFor(WAIT))
-                    .paused();
+            d.resume(atCall.number(), Debugging.Action.INTO);
+            Debugging.Paused into = paused(d.waitFor(WAIT));
             assertEquals(2, into.frames().size());
             Debugging.Frame inner = into.frames().get(1);
             assertEquals(
@@ -163,16 +175,17 @@ class LiveDebuggerTest {
                     Objects.requireNonNull(inner.origin()).kind());
             assertEquals(4L, inner.line());
             assertEquals("X", inner.parameters().get(0).name());
-            d.resume(Debugging.Action.OUT);
-            assertEquals(7L, innermost(d.waitFor(WAIT)).line());
-            d.resume(Debugging.Action.CONTINUE);
+            d.resume(into.number(), Debugging.Action.OUT);
+            Debugging.Paused out = paused(d.waitFor(WAIT));
+            assertEquals(7L, top(out).line());
+            d.resume(out.number(), Debugging.Action.CONTINUE);
             call.get(WAIT.toSeconds(), TimeUnit.SECONDS);
             d.breakAt(Debugging.Kind.FUNCTION, new TypeName("", "DBG_TWICE"), 5, null);
             call = runner.submit(() -> target.statements().query("CALL DBG_OUTER(4)"));
-            assertEquals(6L, innermost(d.waitFor(WAIT)).line(), "the procedure's breakpoint first");
-            d.resume(Debugging.Action.CONTINUE);
-            Debugging.Paused returning = assertInstanceOf(Debugging.Event.Pause.class, d.waitFor(WAIT))
-                    .paused();
+            Debugging.Paused first = paused(d.waitFor(WAIT));
+            assertEquals(6L, top(first).line(), "the procedure's breakpoint first");
+            d.resume(first.number(), Debugging.Action.CONTINUE);
+            Debugging.Paused returning = paused(d.waitFor(WAIT));
             assertEquals(2, returning.frames().size());
             Debugging.Frame twice = returning.frames().get(1);
             assertEquals(
@@ -209,16 +222,19 @@ class LiveDebuggerTest {
                             END""");
     }
 
-    /** The innermost frame of a pause heard. */
-    private static Debugging.Frame innermost(Debugging.@Nullable Event heard) {
-        Debugging.Paused paused =
-                assertInstanceOf(Debugging.Event.Pause.class, heard).paused();
+    /** The pause an event heard is. */
+    private static Debugging.Paused paused(Debugging.@Nullable Event heard) {
+        return assertInstanceOf(Debugging.Event.Pause.class, heard).paused();
+    }
+
+    /** A pause's innermost frame. */
+    private static Debugging.Frame top(Debugging.Paused paused) {
         return paused.frames().get(paused.frames().size() - 1);
     }
 
     /**
      * Verifies: [PROTOCOL Debug 'V'] a breakpoint in a routine the user may not debug, another's,
-     * is refused with SQLSTATE 42000 and SQLCODE -104, the session kept; attached to its own
+     * is refused with SQLSTATE 42000 and SQLCODE -104, the session kept, as Text of it is; attached to its own
      * user's connection it debugs that one.
      */
     @Test
@@ -243,6 +259,9 @@ class LiveDebuggerTest {
             assertEquals("42000", refused.getSQLState(), refused.getMessage());
             assertEquals(-104, refused.sqlcode());
             assertTrue(d.breakpoints().isEmpty());
+            TurborelException unseen = assertThrows(
+                    TurborelException.class, () -> d.text(Debugging.Kind.PROCEDURE, new TypeName("ANN", "DBG_OWNED")));
+            assertEquals("42000", unseen.getSQLState(), "text of a routine the user may not debug");
             d.detach();
         }
     }
