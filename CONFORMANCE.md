@@ -142,7 +142,7 @@ From `doc/client/05-protocol.md`, The Native Protocol.
 | P-TYPE-24 | 24 reference type: the referenced type's names; scoped `u8`, and if 1 the scope's schema and name | `[PROTOCOL Data types]` | done |
 | P-TYPE-25 | 25 JSON: nothing | `[PROTOCOL Data types]` | done |
 | P-TYPE-26 | 26 XML: primary modifier `u8` (DOCUMENT, CONTENT, SEQUENCE), secondary `u8` (UNTYPED, ANY, XMLSCHEMA); of XMLSCHEMA, the schema's schema and name, its namespace and its element | `[PROTOCOL Data types]` | done |
-| P-TYPE-27 | 27 UUID: nothing | `[PROTOCOL Data types]` | done |
+| P-TYPE-27 | 27 UUID: nothing (gap G1) | `[PROTOCOL Data types]` | done |
 | P-TYPE-100 | A distinct type written as its source type | `[PROTOCOL Data types]` | done |
 | P-TYPE-101 | A plug-in's type the client does not have read by its name, its values shown by their text | `[PROTOCOL Data types]` | done |
 
@@ -156,9 +156,9 @@ From `doc/client/05-protocol.md`, The Native Protocol.
 | P-VAL-3 | 3 approximate number: an IEEE 754 double's bits, `u64`; NaN and -0.0 kept | `[PROTOCOL Values]` | done |
 | P-VAL-4 | 4 a plug-in's value: its type's name, its text, its bytes | `[PROTOCOL Values]` | done |
 | P-VAL-6 | 6 binary string: bytes | `[PROTOCOL Values]` | done |
-| P-VAL-8 | 8 date, written as a timestamp, the instant its midnight's | `[PROTOCOL Values]` | done |
-| P-VAL-9 | 9 time, written as a timestamp, the instant microseconds from midnight UTC, within a day | `[PROTOCOL Values]` | done |
-| P-VAL-11 | 11 timestamp: zoned `u8`; precision `u8`; the displacement in minutes, an `i16` in the low half of a `u32`, -12:59 to +14:00; the instant, microseconds in UTC from 0001-01-01 00:00:00, `i64 as u64` | `[PROTOCOL Values]` | done |
+| P-VAL-8 | 8 date, written as a timestamp | `[PROTOCOL Values]` | done |
+| P-VAL-9 | 9 time, written as a timestamp | `[PROTOCOL Values]` | done |
+| P-VAL-11 | 11 timestamp: zoned `u8`; precision `u8`; the displacement in minutes, an `i16` in the low half of a `u32`, -12:59 to +14:00; the instant, microseconds in UTC, `i64 as u64` | `[PROTOCOL Values]` | done |
 | P-VAL-13 | 13 interval: its qualifier as the INTERVAL type writes it, then units `i128`, months or microseconds; every qualifier | `[PROTOCOL Values]` | done |
 | P-VAL-14 | 14 truth value: `u8`, 0 false, 1 true; unknown as null | `[PROTOCOL Values]` | done |
 | P-VAL-15 | 15 decimal floating point: coefficient `i128`, then exponent `i32 as u32` | `[PROTOCOL Values]` | done |
@@ -171,7 +171,7 @@ From `doc/client/05-protocol.md`, The Native Protocol.
 | P-VAL-24 | 24 reference: bytes | `[PROTOCOL Values]` | done |
 | P-VAL-25 | 25 JSON: bytes, the binary tree of Turborel's RULES.md D89 (gap G3), read to the language's JSON value or text and written from one; its nodes are the P-JSON rows | `[PROTOCOL Values]` | done |
 | P-VAL-26 | 26 XML: its serialization as CONTENT, string | `[PROTOCOL Values]` | done |
-| P-VAL-27 | 27 UUID: bytes, a count of 16, then the 16 octets | `[PROTOCOL Values]` | done |
+| P-VAL-27 | 27 UUID: bytes, a count of 16, then the 16 octets (gap G1) | `[PROTOCOL Values]` | done |
 | P-VAL-100 | A value's tag says how it is written, not its column's type: CHARACTER VARYING written with tag 1 | `[PROTOCOL Values]` | done |
 | P-VAL-101 | A datetime's zoned byte 1 for a type WITH TIME ZONE; without a zone, the displacement the value is shown in | `[PROTOCOL Values]` | done |
 | P-VAL-102 | A large object of at most SERVER.LOB_INLINE_BYTES, 64 KiB by default, read whole; a longer one by its locator, valid until its transaction ends | `[PROTOCOL Values]` | done |
