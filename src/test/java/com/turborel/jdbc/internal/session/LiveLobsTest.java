@@ -238,7 +238,8 @@ class LiveLobsTest {
     /**
      * Verifies: [CLIENT Running statements] a {@code ?} value longer than its column, cut to fit,
      * completes its INSERT with the warning 01004, the value kept as cut; a query comparing a
-     * column with a {@code ?} cut to its type completes with 01004 too, with ORDER BY or without.
+     * column with a {@code ?} longer than it never cuts it, so matches nothing and warns nothing,
+     * with ORDER BY or without.
      */
     @Test
     void aValueCutWarns() throws TurborelException, IOException {
@@ -253,11 +254,11 @@ class LiveLobsTest {
             for (String order : List.of("", " ORDER BY N")) {
                 Statement compared = statements.prepare("SELECT N FROM CUT_ROWS WHERE N = ?" + order);
                 Outcome outcome = statements.execute(compared, List.of(new Value.Text("abcdef")));
-                assertEquals(List.of(List.of(new Value.Text("abc"))), rows(outcome), order);
+                assertEquals(List.of(), rows(outcome), "never cut, so no match" + order);
                 assertEquals(
-                        "01004",
+                        null,
                         connection.warning(),
-                        "a query's ? cut, with" + (order.isEmpty() ? "out" : "") + " ORDER BY");
+                        "a query's ? not cut, with" + (order.isEmpty() ? "out" : "") + " ORDER BY");
             }
             statements.query("ROLLBACK");
         }
