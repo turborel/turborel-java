@@ -60,10 +60,14 @@ jobs:
           java-version: ${{ matrix.java }}
       - name: Gradle, its wrapper validated
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-      - name: The live tests' server, pulled
+      # The engine the live tests run on, named in the log: the nightly
+      # image's digest and the turborel commit it was built from; the digest
+      # is an input of the tests, so a new image runs them again.
+      - name: Engine image
         if: env.TURBOREL_TEST_SERVER != ''
         run: |
-          docker pull ghcr.io/turborel/turborel:nightly
+          docker pull --quiet ghcr.io/turborel/turborel:nightly
+          docker inspect --format '{{index .RepoDigests 0}} {{index .Config.Labels "org.opencontainers.image.revision"}}' ghcr.io/turborel/turborel:nightly
           echo "TURBOREL_TEST_SERVER_DIGEST=$(docker inspect --format '{{index .RepoDigests 0}}' ghcr.io/turborel/turborel:nightly)" >> "$GITHUB_ENV"
       - name: Every check
         shell: bash
@@ -88,9 +92,13 @@ jobs:
           java-version: 17
       - name: Gradle, its wrapper validated
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-      - name: The live tests' server, pulled
+      # The engine the live tests run on, named in the log: the nightly
+      # image's digest and the turborel commit it was built from; the digest
+      # is an input of the tests, so a new image runs them again.
+      - name: Engine image
         run: |
-          docker pull ghcr.io/turborel/turborel:nightly
+          docker pull --quiet ghcr.io/turborel/turborel:nightly
+          docker inspect --format '{{index .RepoDigests 0}} {{index .Config.Labels "org.opencontainers.image.revision"}}' ghcr.io/turborel/turborel:nightly
           echo "TURBOREL_TEST_SERVER_DIGEST=$(docker inspect --format '{{index .RepoDigests 0}}' ghcr.io/turborel/turborel:nightly)" >> "$GITHUB_ENV"
       - name: Coverage and its floor, over every test
         run: >-
