@@ -19,6 +19,7 @@ import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.UnknownHostException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
@@ -30,7 +31,8 @@ import org.jspecify.annotations.Nullable;
  * LoadBalance#RANDOM}, and each address a host's name resolves to in turn, every step within the
  * connect timeout. A server reached, logged in to and of the role the settings ask ({@link Role})
  * is kept; another is left and the next tried, but a refusal not to be retried (08T01) is given
- * whole at once. No server kept, the failure says why each was not.
+ * whole at once. A round that kept none, one host refusing while its database is opened again
+ * (08T02), is made again after a wait ({@link Again}). No server kept, the failure says why each was not.
  * As Turborel's {@code client/src/failover.rs}.
  */
 final class Failover {
@@ -51,6 +53,9 @@ final class Failover {
 
     /** The SQLSTATE of a refusal not to be retried, while the database is held REFUSED: no next host is tried. */
     private static final String HELD_REFUSED = "08T01";
+
+    /** The nanoseconds of a millisecond. */
+    private static final int NANOS_PER_MILLI = 1_000_000;
 
     private Failover() {}
 
@@ -89,6 +94,38 @@ final class Failover {
 
     /** The connection {@link Settings#connect} gives. */
     static Connection connect(Settings settings) throws TurborelException {
+        long began = System.nanoTime();
+        Duration wait = Duration.ZERO;
+        while (true) {
+            long round = System.nanoTime();
+            List<String> at = new ArrayList<>();
+            List<TurborelException> tried = new ArrayList<>();
+            Connection kept = round(settings, at, tried);
+            if (kept != null) {
+                return kept;
+            }
+            wait = Again.pause(wait, Duration.ofNanos(System.nanoTime() - round));
+            if (!Again.again(tried, Duration.ofNanos(System.nanoTime() - began), wait, settings.connectTimeout())) {
+                throw noneKept(at, tried);
+            }
+            try {
+                Thread.sleep(wait.toMillis(), wait.toNanosPart() % NANOS_PER_MILLI);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw noneKept(at, tried);
+            }
+        }
+    }
+
+    /**
+     * One round of the hosts, in the order the settings say: a connection kept, or none, each
+     * failure in turn put in {@code tried}, at the address put in {@code at}.
+     *
+     * @throws TurborelException a refusal not to be retried, 08T01, at once; a failure of the
+     *     settings' TLS
+     */
+    private static @Nullable Connection round(Settings settings, List<String> at, List<TurborelException> tried)
+            throws TurborelException {
         List<Host> hosts = new ArrayList<>(settings.hosts());
         if (settings.loadBalance() == LoadBalance.RANDOM) {
             shuffle(hosts, seed());
@@ -96,8 +133,6 @@ final class Failover {
         boolean overTcp = hosts.stream().anyMatch(h -> h instanceof Host.Tcp);
         TlsConfig tls = overTcp ? Modes.config(settings.tlsMode(), settings.tls(), settings.credentials()) : null;
         tls = tls == null ? null : tls.offering(settings.offering());
-        List<String> at = new ArrayList<>();
-        List<TurborelException> tried = new ArrayList<>();
         for (Host host : hosts) {
             for (Reached reached : targets(host, settings.tls().serverName(), tls)) {
                 try {
@@ -111,7 +146,7 @@ final class Failover {
                 }
             }
         }
-        throw noneKept(at, tried);
+        return null;
     }
 
     /**

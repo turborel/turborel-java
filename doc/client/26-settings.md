@@ -151,7 +151,12 @@ It asks for every capability but compression, names `database` and
 `application`. Under `target`, it asks the server's role, as `Role.of`
 does, and leaves a server of another. A server not kept, it tries the
 next, but a refusal of SQLSTATE 08T01, while the database is held
-REFUSED, ends the connecting at once, given as the server told it.
+REFUSED, ends the connecting at once, given as the server told it. A
+round of the hosts that kept none, one refusing with 08T02 as its
+database is opened again in place, is made again after a wait: each
+wait twice the one before and at least as long as the round took, all
+within `connect_timeout` from the first round; with `connect_timeout=0`
+no round is made again.
 
 **Roles.** `Role.of` reads SERVER_READ_ONLY, as the server told it,
 `YES` being read-only; of a server that does not tell it, it runs

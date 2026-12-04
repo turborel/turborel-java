@@ -338,4 +338,95 @@ class FailoverTest {
         thread.start();
         return thread;
     }
+
+    /**
+     * A server on loopback that refuses each of the first {@code refusals} connections with 08T02,
+     * as one whose database is opened again, then answers the next with Ready, until it is closed;
+     * {@code count} counts the connections it took.
+     */
+    private static Thread reopening(
+            ServerSocket server, int refusals, java.util.concurrent.atomic.AtomicInteger count) {
+        Thread thread = new Thread(() -> {
+            try {
+                while (true) {
+                    Socket accepted = server.accept();
+                    if (count.incrementAndGet() <= refusals) {
+                        accepted.getOutputStream()
+                                .write(Frames.frame(
+                                        (byte) 'E',
+                                        new Writer()
+                                                .bits32(-919)
+                                                .string("08T02")
+                                                .string("the database is opened again")
+                                                .flag(false)
+                                                .flag(false)
+                                                .flag(false)
+                                                .toByteArray()));
+                        Ending.end(accepted);
+                    } else {
+                        accepted.getOutputStream()
+                                .write(Frames.frame(
+                                        (byte) 'R',
+                                        new Writer()
+                                                .string("ANN")
+                                                .raw(new byte[16])
+                                                .strings(List.of())
+                                                .string("turborel 0.1.0")
+                                                .toByteArray()));
+                        InputStream in = accepted.getInputStream();
+                        while (in.read() >= 0) {
+                            // Read until the client closes.
+                        }
+                        accepted.close();
+                    }
+                }
+            } catch (IOException | TurborelException ended) {
+                // The test closed the server.
+            }
+        });
+        thread.start();
+        return thread;
+    }
+
+    /**
+     * Verifies: [CLIENT Several servers] a round of the hosts refused with 08T02, while the database
+     * is opened again, is made again after a wait, so a server that takes the login once its
+     * database is open is kept; with {@code connect_timeout=0} no round is made again, the 08T02
+     * given; refused past the connect timeout, the 08T02 is given after several rounds
+     * ([PROTOCOL Errors and notices]).
+     */
+    @Test
+    void aRoundRefusedForAReopenIsMadeAgain() throws IOException, TurborelException, InterruptedException {
+        java.util.concurrent.atomic.AtomicInteger count = new java.util.concurrent.atomic.AtomicInteger();
+        Thread serving;
+        try (ServerSocket server = new ServerSocket(0, 8, InetAddress.getLoopbackAddress())) {
+            String at = "turborel://ann@127.0.0.1:" + server.getLocalPort() + "/?tls_mode=disable";
+            serving = reopening(server, 2, count);
+            try (Connection c = settings(at + "&connect_timeout=5").connect()) {
+                assertEquals("ANN", c.authorization());
+            }
+            assertEquals(3, count.get(), "two rounds refused, the third kept");
+        }
+        serving.join();
+        try (ServerSocket server = new ServerSocket(0, 8, InetAddress.getLoopbackAddress())) {
+            String at = "turborel://ann@127.0.0.1:" + server.getLocalPort() + "/?tls_mode=disable";
+            count.set(0);
+            serving = reopening(server, Integer.MAX_VALUE, count);
+            TurborelException once = assertThrows(
+                    TurborelException.class,
+                    () -> settings(at + "&connect_timeout=0").connect());
+            assertEquals("08T02", once.getSQLState());
+            assertEquals(1, count.get(), "no timeout, no round again");
+            count.set(0);
+            long began = System.nanoTime();
+            TurborelException past = assertThrows(
+                    TurborelException.class,
+                    () -> settings(at + "&connect_timeout=1").connect());
+            long tookMillis = (System.nanoTime() - began) / 1_000_000;
+            assertEquals("08T02", past.getSQLState());
+            assertTrue(count.get() > 1, "rounds made again: " + count.get());
+            assertTrue(tookMillis < 1500, "within the timeout: " + tookMillis + " ms");
+        }
+        serving.join();
+    }
 }

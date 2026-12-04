@@ -26,6 +26,9 @@ final class Errors {
     /** The SQLSTATE of a connection the server rejected for now: connect again, as during a reopen. */
     static final String REJECTED = "08004";
 
+    /** The SQLSTATE of a login refused while the database is opened again in place: it passes once open. */
+    static final String REOPENING = "08T02";
+
     /** The SQLSTATE of a value that cannot be converted: invalid character value for cast. */
     static final String INVALID_CAST = "22018";
 
@@ -64,7 +67,8 @@ final class Errors {
     /**
      * {@code failure} as JDBC classes it: a syntax error or access rule violation, SQLSTATE class
      * 42 (and the older 2A and 37), a {@link SQLSyntaxErrorException}; a connection the server
-     * rejected for now, 08004, which connecting again may make, a {@link
+     * rejected for now, 08004, or while its database is opened again, 08T02, which connecting
+     * again may make, a {@link
      * java.sql.SQLTransientConnectionException}; any other connection exception, class 08, a {@link
      * java.sql.SQLNonTransientConnectionException}: each of its SQLSTATE, vendor code and message,
      * its cause the failure itself, which carries all of it (RULES.md D9); another as it is.
@@ -80,7 +84,7 @@ final class Errors {
         String of = state.substring(0, Math.min(CLASS_LENGTH, state.length()));
         if (SYNTAX_CLASSES.contains(of)) {
             return new SQLSyntaxErrorException(failure.getMessage(), state, failure.getErrorCode(), failure);
-        } else if (state.equals(REJECTED)) {
+        } else if (state.equals(REJECTED) || state.equals(REOPENING)) {
             return new java.sql.SQLTransientConnectionException(
                     failure.getMessage(), state, failure.getErrorCode(), failure);
         } else if (of.equals(CONNECTION_CLASS)) {

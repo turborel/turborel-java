@@ -373,6 +373,10 @@ class EdgesTest {
         assertInstanceOf(java.sql.SQLTransientConnectionException.class, transient_);
         assertEquals("08004", transient_.getSQLState());
         assertEquals(again, transient_.getCause());
+        assertInstanceOf(
+                java.sql.SQLTransientConnectionException.class,
+                Errors.classed(new TurborelException(-919, "08T02", "reopening")),
+                "a login refused while the database is opened again");
         for (String state : List.of("08006", "08001", "08003")) {
             SQLException lost = Errors.classed(new TurborelException(-919, state, "lost"));
             assertInstanceOf(java.sql.SQLNonTransientConnectionException.class, lost, state);

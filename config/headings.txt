@@ -1,5 +1,5 @@
 # The headings of Turborel's documents a citation may name (RULES.md D6,
-# R-TRACE-2), copied from Turborel's main at 3bcad7bf, as printed: PROTOCOL
+# R-TRACE-2), copied from Turborel's main at 41a79d2e, as printed: PROTOCOL
 # for doc/client/05-protocol.md, CLIENT for doc/client/03-library.md and
 # doc/client/04-library-connections.md. A change of commit changes
 # CONFORMANCE.md's in the same commit.

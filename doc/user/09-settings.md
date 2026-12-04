@@ -177,7 +177,13 @@ tried at each address it resolves to, each step within the connect
 timeout. A server that cannot be reached, refuses the user, or is not
 of the role asked is passed for the next. With none kept, the failure
 names each address and why (SQLSTATE 08001; 28000 if the last refused
-the user).
+the user). A server whose database is held REFUSED ends the trying at
+once (08T01). One whose database is being opened again in place, as a
+replica's node starts or takes over, refuses for a while (08T02): a
+round of the servers that kept none, one refusing so, is made again
+after a wait, each twice the one before and at least as long as the
+round took, all within `connect_timeout`; with `connect_timeout=0` it is
+not made again.
 
 `target` asks for a role. `read-write` keeps a server that takes
 changes: a server alone, or its replicated group's primary. `read-only`
