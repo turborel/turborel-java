@@ -96,4 +96,92 @@ class OpeningTest {
         assertTrue(offer.compressed().database() != null
                 && "AUDITOR".equals(offer.attribute("a", "b").role()));
     }
+
+    /** A stream that takes its first write, as the Hello, and fails every one after. */
+    private static final class Half implements Duplex {
+        private final InputStream in;
+        private int writes;
+
+        Half(byte[] said) {
+            in = new ByteArrayInputStream(said);
+        }
+
+        @Override
+        public InputStream input() {
+            return in;
+        }
+
+        @Override
+        public OutputStream output() {
+            return new OutputStream() {
+                @Override
+                public void write(int b) throws IOException {
+                    write(new byte[] {(byte) b}, 0, 1);
+                }
+
+                @Override
+                public void write(byte[] b, int off, int len) throws IOException {
+                    if (writes++ > 0) {
+                        throw new IOException("Broken pipe");
+                    }
+                }
+            };
+        }
+
+        @Override
+        public void bound(@Nullable Duration within) {
+            // Nothing waits on bytes given in advance.
+        }
+
+        @Override
+        public void close() {
+            // Nothing to close.
+        }
+    }
+
+    /**
+     * Verifies: [PROTOCOL The end of a connection] a request that cannot be written, the server
+     * having ended the connection, reads on past the replies before the end and gives the server's
+     * Error, as of a request that failed the connection with others pipelined behind it.
+     */
+    @Test
+    void aWriteThatFailsGivesTheServersError() throws TurborelException {
+        Connection c = Connection.open(
+                new Half(Script.cat(Script.ready(List.of()), Script.complete(), Script.error(-919, "08006"))),
+                "ann",
+                new Trust(),
+                Offer.none());
+        TurborelException ended =
+                assertThrows(TurborelException.class, () -> c.statements().query("VALUES 1"));
+        assertEquals("refused", ended.getMessage(), "the server's Error, not the write's failure");
+        assertTrue(c.isLost());
+    }
+
+    /**
+     * Verifies: [PROTOCOL A refusal before Hello] a server that takes TCP over TLS alone refuses a
+     * client in the clear with one Error before it reads the Hello, ending the connection as it
+     * ends every one: the client reads the Error before the end and gives it.
+     */
+    @Test
+    void aTlsOnlyServerRefusesAClientInTheClear() throws IOException, InterruptedException {
+        try (java.net.ServerSocket server =
+                new java.net.ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress())) {
+            Thread refusing = new Thread(() -> {
+                try {
+                    java.net.Socket accepted = server.accept();
+                    accepted.getOutputStream().write(Script.error(-919, "08004"));
+                    com.turborel.jdbc.testing.Ending.end(accepted);
+                } catch (IOException | TurborelException ended) {
+                    // The test ended the server.
+                }
+            });
+            refusing.start();
+            TurborelException refused = assertThrows(
+                    TurborelException.class,
+                    () -> Connect.tcp(
+                            server.getInetAddress().getHostAddress(), server.getLocalPort(), "ann", new Trust()));
+            assertEquals("08004", refused.getSQLState(), refused.getMessage());
+            refusing.join();
+        }
+    }
 }

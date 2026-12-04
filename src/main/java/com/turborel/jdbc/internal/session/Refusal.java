@@ -5,10 +5,12 @@ import com.turborel.jdbc.internal.codec.Reply;
 import com.turborel.jdbc.internal.codec.Request;
 
 /**
- * A server's refusal of a connection before its Hello ([PROTOCOL A refusal before Hello]): one
- * past SERVER.MAX_CONNECTIONS is sent one Error, with no tail, and closed, so a Hello written after
- * may fail to be written. The client then reads the one frame and gives its Error, as Turborel's
- * client does.
+ * The end of a connection the server closed ([PROTOCOL The end of a connection]): it writes its
+ * last reply, the Error of a refusal before or after Hello or of a request that fails the
+ * connection, shuts down its side, reads what the client still sends for a while, and closes. So a
+ * write that fails, of a Hello the server refused or of requests pipelined behind the one that
+ * ended the connection, reads on to the end of the stream and gives the server's Error, not the
+ * write's failure, as Turborel's client does ([PROTOCOL A refusal before Hello]).
  */
 final class Refusal {
     private Refusal() {}
@@ -25,27 +27,30 @@ final class Refusal {
         try {
             connection.wire().write(hello.encode(), null);
         } catch (TurborelException writeFailed) {
-            throw connection.lostBy(beforeHello(connection.wire(), connection.maxBody(), writeFailed));
+            throw connection.lostBy(ending(connection.wire(), connection.maxBody(), writeFailed));
         }
     }
 
     /**
-     * The failure of a Hello that could not be written: the server's Error, if it sent one before
-     * it closed, else the write's own failure.
+     * The failure of a write that could not be made, the server having ended the connection: its
+     * Error, of the replies it sent before the end of the stream, if one came; else the write's
+     * own failure.
      *
      * @param wire the connection's wire
      * @param maxBody the longest body taken
-     * @param writeFailed why the Hello could not be written
+     * @param writeFailed why the write failed
      * @return the failure to give
      */
-    static TurborelException beforeHello(Wire wire, int maxBody, TurborelException writeFailed) {
+    static TurborelException ending(Wire wire, int maxBody, TurborelException writeFailed) {
         try {
-            if (wire.receive(maxBody, false) instanceof Reply.Error error) {
-                return error.failure().toException();
+            while (true) {
+                if (wire.receive(maxBody, false) instanceof Reply.Error error) {
+                    return error.failure().toException();
+                }
             }
-        } catch (TurborelException none) {
-            writeFailed.addSuppressed(none);
+        } catch (TurborelException end) {
+            writeFailed.addSuppressed(end);
+            return writeFailed;
         }
-        return writeFailed;
     }
 }

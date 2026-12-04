@@ -522,7 +522,7 @@ public final class Connection implements AutoCloseable {
         try {
             wire.write(frames, told.compress());
         } catch (TurborelException failure) {
-            throw lostBy(failure);
+            throw lostBy(Refusal.ending(wire, maxBody, failure));
         }
     }
 

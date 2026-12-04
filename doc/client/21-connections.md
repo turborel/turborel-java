@@ -165,7 +165,12 @@ login (0P000). A Notice before Ready, as 01T03 of a default role passed
 over, is kept as any is. A server past its connections sends one Error
 before Hello and closes: a Hello that cannot be written reads that one
 frame and gives its Error. A refusal of 08T01, while the database is
-held REFUSED, is given whole, never retried. `Connect.to` connects to a `Target`, waiting as its
+held REFUSED, is given whole, never retried. The server ends every
+connection alike: its last reply, then the end of its side, so a client
+reads that reply before the end though it sent more, as a Hello the
+server refused unread or requests pipelined behind the one that failed
+the connection. A write the server's end made fail reads on to the end
+and gives the server's Error, not the write's failure. `Connect.to` connects to a `Target`, waiting as its
 timeouts say and asking for its offer. `Connection.open` logs in over a
 stream the program opened itself, which it bounds itself: its read
 timeout cannot be set, and it has no canceller. A program that opens a

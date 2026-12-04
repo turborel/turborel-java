@@ -11,7 +11,7 @@ protocol, `doc/client/05-protocol.md`; the client library,
 `doc/client/03-library.md`; and its settings, pipelines and pools,
 `doc/client/04-library-connections.md`. Each section here is one of
 theirs, and each row cites its heading as the tests cite it (RULES.md
-D6). The headings are those of Turborel's main at 3a07189e. Last come
+D6). The headings are those of Turborel's main at 3bcad7bf. Last come
 the rows of this driver's standard API (RULES.md D2).
 
 **Done** means the driver's code for the row exists and is tested by
@@ -57,10 +57,10 @@ The same in every driver; the status of each row is in its table.
 
 | Part | Rows |
 |---|---|
-| The protocol | 293 |
+| The protocol | 296 |
 | The client library | 107 |
 | Settings, pipelines and pools | 89 |
-| All but the standard API | 489 |
+| All but the standard API | 492 |
 
 ---
 
@@ -329,6 +329,14 @@ they follow Turborel's RULES.md D89 and `src/json/binary.rs`.
 | P-CAP-23 | `columns` *(extension)*: the request CopyColumns, a copy's rows by column as text, with `copy` | `[PROTOCOL Capabilities]` | done |
 | P-CAP-24 | `database` *(extension)*: asked to say Hello names its database, tag 21, which every server of the release reads, granted or not | `[PROTOCOL Capabilities]` | done |
 | P-CAP-25 | `role` *(extension)*: asked to say Hello and ChangeUser name the role the session sets, tag 22, which every server of the release reads, granted or not | `[PROTOCOL Capabilities]` | done |
+
+### The end of a connection
+
+| ID | Row | Citation | Status |
+|---|---|---|---|
+| P-END-1 | After a Terminate, with requests pipelined behind it, the end of the stream read, the requests behind it not run, and no failure given | `[PROTOCOL The end of a connection]` | done |
+| P-END-2 | An Error that fails the connection, with requests pipelined behind it, read before the end of the stream and given as the server's, not a failure of the client's own; a write the server's end made fail reads on to that Error | `[PROTOCOL The end of a connection]` | done |
+| P-END-3 | A server that takes TCP over TLS alone refuses a client in the clear with one Error before reading its Hello, read before the end of the stream and given, as a refusal past SERVER.MAX_CONNECTIONS is (SQLSTATE 08004) | `[PROTOCOL The end of a connection]` | done |
 
 ### Requests
 
