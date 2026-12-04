@@ -253,7 +253,11 @@ class FailoverTest {
         }
     }
 
-    /** A server on loopback that answers one connection with an Error of {@code sqlstate}, then closes it. */
+    /**
+     * A server on loopback that answers one connection with an Error of {@code sqlstate}, then
+     * reads until the client closes, so no reset of a close with the Hello unread, as Windows sends
+     * one, loses the Error before the client reads it.
+     */
     private static Thread refuses(ServerSocket server, String sqlstate) {
         Thread thread = new Thread(() -> {
             try (Socket accepted = server.accept()) {
@@ -268,6 +272,10 @@ class FailoverTest {
                                         .flag(false)
                                         .flag(false)
                                         .toByteArray()));
+                InputStream in = accepted.getInputStream();
+                while (in.read() >= 0) {
+                    // Read until the client closes.
+                }
             } catch (IOException | TurborelException ended) {
                 // The client closed, or the test ended the server.
             }
