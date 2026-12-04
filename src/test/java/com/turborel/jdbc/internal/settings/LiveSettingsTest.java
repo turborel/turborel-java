@@ -413,4 +413,20 @@ class LiveSettingsTest {
             ends.join();
         }
     }
+
+    /**
+     * Verifies: [CLIENT TLS by mode] the default {@code verify-full} is of TCP alone: settings that
+     * name only a Unix socket, which uses no TLS whatever the mode, trust no authority and connect,
+     * no {@code tls_roots} named.
+     */
+    @Test
+    void aLocalSocketAloneConnectsByDefaultWithNoAuthority() throws TurborelException, IOException {
+        Settings local = settings("turborel://ann@" + encoded(LiveServer.get().socket()));
+        assertEquals(TlsMode.VERIFY_FULL, local.tlsMode(), "the default");
+        try (Connection c = local.connect()) {
+            assertEquals(LiveServer.OWNER, c.authorization());
+            assertTrue(c.target() instanceof Target.Local, String.valueOf(c.target()));
+            assertTrue(c.target() != null && !c.target().tls());
+        }
+    }
 }
