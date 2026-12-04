@@ -75,6 +75,9 @@ public final class LiveServer {
 
     private static @Nullable LiveServer shared;
 
+    /** The run's TLS-only server, once started. */
+    private static @Nullable LiveServer tlsOnly;
+
     /** A short directory for sockets, whose paths must be shorter than SUN_LEN, about 100 bytes. */
     private static final Path SHORT = Path.of("/tmp");
 
@@ -82,12 +85,24 @@ public final class LiveServer {
     private final Path sockets;
     private final Certificates certificates;
     private final boolean docker;
+    private final String role;
+    private final int port;
 
-    private LiveServer(Process process, Path sockets, Certificates certificates, boolean docker) {
+    /**
+     * Which of the run's servers one is: its container's role and its port.
+     *
+     * @param role what its container is named by
+     * @param port its port
+     */
+    private record Place(String role, int port) {}
+
+    private LiveServer(Process process, Path sockets, Certificates certificates, boolean docker, Place place) {
         this.process = process;
         this.sockets = sockets;
         this.certificates = certificates;
         this.docker = docker;
+        this.role = place.role();
+        this.port = place.port();
     }
 
     /**
@@ -100,12 +115,41 @@ public final class LiveServer {
         synchronized (LOCK) {
             LiveServer server = shared;
             if (server == null) {
-                server = start(String.valueOf(System.getenv(VARIABLE)));
+                server = start(String.valueOf(System.getenv(VARIABLE)), false);
                 Runtime.getRuntime().addShutdownHook(new Thread(server::stop, "turborel-live-server-stop"));
                 shared = server;
             }
             return server;
         }
+    }
+
+    /**
+     * Another server of the run, started if it is not, that takes TCP over TLS alone
+     * (SERVER.TLS=REQUIRED), on a port of its own, of a database of its own, its owner ANN: what a
+     * client in the clear is refused by before its Hello.
+     *
+     * @return the server
+     * @throws IOException if it cannot be started
+     */
+    public static LiveServer tlsOnly() throws IOException {
+        synchronized (LOCK) {
+            LiveServer server = tlsOnly;
+            if (server == null) {
+                server = start(String.valueOf(System.getenv(VARIABLE)), true);
+                Runtime.getRuntime().addShutdownHook(new Thread(server::stop, "turborel-live-tls-server-stop"));
+                tlsOnly = server;
+            }
+            return server;
+        }
+    }
+
+    /**
+     * The port it takes TCP connections at: {@link #PORT}, or the TLS-only server's own.
+     *
+     * @return the port
+     */
+    public int port() {
+        return port;
     }
 
     /**
@@ -135,28 +179,48 @@ public final class LiveServer {
         return new InetSocketAddress(InetAddress.getLoopbackAddress(), PORT);
     }
 
-    private static LiveServer start(String server) throws IOException {
+    private static LiveServer start(String server, boolean tlsAlone) throws IOException {
         Path dir = Files.createTempDirectory("turborel-java-live");
         Certificates certificates = Certificates.make(dir.resolve("certs"));
         Path sockets = Files.isDirectory(SHORT)
                 ? Files.createTempDirectory(SHORT, "tj")
                 : Files.createDirectories(dir.resolve("sock"));
         boolean docker = server.startsWith(DOCKER);
+        String role = tlsAlone ? "server-tls" : "server";
         Path data = dir.resolve("data");
-        owner(launcher(server, docker, dir, sockets, "setup"), data, List.of());
+        owner(launcher(server, docker, dir, sockets, "setup-" + role), data, List.of());
         Path second = dir.resolve("second");
-        owner(launcher(server, docker, dir, sockets, "setup-second"), second, SECOND_SETTINGS);
-        List<String> command = launcher(server, docker, dir, sockets, "server");
+        if (!tlsAlone) {
+            owner(launcher(server, docker, dir, sockets, "setup-second"), second, SECOND_SETTINGS);
+        }
+        int port = tlsAlone ? freePort() : PORT;
+        List<String> command = launcher(server, docker, dir, sockets, role);
         command.addAll(List.of("--dir", data.toString()));
         for (String setting : settings(certificates, sockets.resolve("turborel.sock"), second)) {
+            if (tlsAlone && setting.startsWith("SERVER.PORT=")) {
+                setting = "SERVER.PORT=" + port;
+            } else if (tlsAlone && setting.startsWith("SERVER.TLS=")) {
+                setting = "SERVER.TLS=REQUIRED";
+            } else if (tlsAlone && setting.startsWith("SERVER.DATABASES=")) {
+                continue;
+            }
             command.addAll(List.of("--set", setting));
         }
         Process process = new ProcessBuilder(command).redirectErrorStream(true).start();
-        LiveServer live = new LiveServer(process, sockets, certificates, docker);
+        LiveServer live = new LiveServer(process, sockets, certificates, docker, new Place(role, port));
         process.getOutputStream().close();
         live.awaitListening(dir.resolve("server.log"));
-        live.takesCertificates();
+        if (!tlsAlone) {
+            live.takesCertificates();
+        }
         return live;
+    }
+
+    /** A port of loopback no one listens at now. */
+    private static int freePort() throws IOException {
+        try (java.net.ServerSocket probe = new java.net.ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            return probe.getLocalPort();
+        }
     }
 
     /**
@@ -288,7 +352,7 @@ public final class LiveServer {
     private void stop() {
         if (docker) {
             try {
-                new ProcessBuilder("docker", "rm", "-f", CONTAINER + "-server")
+                new ProcessBuilder("docker", "rm", "-f", CONTAINER + "-" + role)
                         .redirectErrorStream(true)
                         .start()
                         .waitFor(START_WITHIN_SECONDS, TimeUnit.SECONDS);

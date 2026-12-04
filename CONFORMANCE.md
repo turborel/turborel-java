@@ -57,10 +57,10 @@ The same in every driver; the status of each row is in its table.
 
 | Part | Rows |
 |---|---|
-| The protocol | 296 |
+| The protocol | 297 |
 | The client library | 107 |
 | Settings, pipelines and pools | 89 |
-| All but the standard API | 492 |
+| All but the standard API | 493 |
 
 ---
 
@@ -334,9 +334,10 @@ they follow Turborel's RULES.md D89 and `src/json/binary.rs`.
 
 | ID | Row | Citation | Status |
 |---|---|---|---|
-| P-END-1 | After a Terminate, with requests pipelined behind it, the end of the stream read, the requests behind it not run, and no failure given | `[PROTOCOL The end of a connection]` | done |
-| P-END-2 | An Error that fails the connection, with requests pipelined behind it, read before the end of the stream and given as the server's, not a failure of the client's own; a write the server's end made fail reads on to that Error | `[PROTOCOL The end of a connection]` | done |
-| P-END-3 | A server that takes TCP over TLS alone refuses a client in the clear with one Error before reading its Hello, read before the end of the stream and given, as a refusal past SERVER.MAX_CONNECTIONS is (SQLSTATE 08004) | `[PROTOCOL The end of a connection]` | done |
+| P-END-1 | The server closes each connection the same way after its last reply, a refusal's Error before or after Hello, a fatal Error, the Error ending a session, or nothing after Terminate or Cancel: its side shut down, what the client still sends read for up to 64 KiB or one second, then closed; the client reads the last reply, then the end of the stream, before it takes the connection as gone, and closes its side | `[PROTOCOL The end of a connection]` | done |
+| P-END-2 | Terminate with requests pipelined behind it: the session's end read as the stream ends, no request after it answered, the Terminate itself not failing | `[PROTOCOL The end of a connection]` | done |
+| P-END-3 | An Error that fails the connection with requests pipelined behind it reported as the server sent it, not as 08006, each request after it failing as lost by that Error | `[PROTOCOL The end of a connection]` | done |
+| P-END-4 | A server that takes TCP over TLS alone refuses a client in the clear before Hello with one Error, read before the end of the stream and reported | `[PROTOCOL The end of a connection]` | done |
 
 ### Requests
 

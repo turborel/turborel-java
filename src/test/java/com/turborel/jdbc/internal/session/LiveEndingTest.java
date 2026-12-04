@@ -46,7 +46,8 @@ class LiveEndingTest {
     /**
      * Verifies: [PROTOCOL The end of a connection] a request that fails the connection, a CopyData
      * with no copy under way, with requests pipelined behind it: the client reads the server's
-     * Error before the end of the stream and gives it, not a failure of its own.
+     * Error before the end of the stream and gives it, not a failure of its own; each request after
+     * it fails as lost by that Error.
      */
     @Test
     void aFatalErrorWithRequestsBehindIt() throws TurborelException, IOException {
@@ -61,6 +62,9 @@ class LiveEndingTest {
         assertTrue(
                 String.valueOf(failed.getMessage()).contains("CopyData"), "the server's own: " + failed.getMessage());
         assertEquals(-919, failed.sqlcode());
+        TurborelException after =
+                assertThrows(TurborelException.class, () -> c.statements().query("VALUES 3"));
+        assertEquals(failed.getMessage(), after.getMessage(), "each request after it lost by that Error");
         c.close();
     }
 
@@ -82,6 +86,28 @@ class LiveEndingTest {
             } finally {
                 owner.statements().query("SET DATABASE SERVER.MAX_CONNECTIONS TO DEFAULT");
             }
+        }
+    }
+
+    /**
+     * Verifies: [PROTOCOL The end of a connection] a server that takes TCP over TLS alone refuses a
+     * client in the clear before its Hello with one Error, read before the end of the stream and
+     * given (SQLSTATE 08004); over TLS it is served ([PROTOCOL A refusal before Hello]).
+     */
+    @Test
+    void aTlsOnlyServerRefusesAClientInTheClear() throws TurborelException, IOException {
+        LiveServer tls = LiveServer.tlsOnly();
+        TurborelException refused = assertThrows(
+                TurborelException.class, () -> Connect.tcp(LiveServer.HOST, tls.port(), "ann", new Trust()));
+        assertEquals("08004", refused.getSQLState(), refused.getMessage());
+        try (Connection secured = Connect.tls(
+                LiveServer.HOST,
+                tls.port(),
+                "localhost",
+                com.turborel.jdbc.internal.tls.TlsConfig.trusting(
+                        tls.certificates().authority()),
+                new Login("ann", new Trust()))) {
+            assertEquals("ANN", secured.authorization());
         }
     }
 }
