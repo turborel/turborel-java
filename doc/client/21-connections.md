@@ -237,7 +237,9 @@ authenticates the connection again as another user, answering each
 challenge as a login does, the session renewed as by a reset under a
 new cancel key, no transaction active after it. The new session begins
 with the new user's default role, or the role given, which needs `role`
-granted; a reset after sets that role again.
+granted; a reset after sets that role again. Refused, whatever the
+refusal's SQLSTATE, of class 28, 0P000 for a role or any other, it fails
+the connection.
 
 **Ending.** `terminate` sends Terminate and waits for the server to
 close, at most the read timeout, else `TERMINATE_WITHIN`; the server
@@ -263,7 +265,7 @@ more, `isLost` saying so.
 | -919 | 08006 | The server cannot be reached; TLS's handshake fails; a wait runs out, the message saying the server did not answer in time; the server does not prove it knows the SCRAM verifier; a reply is longer than the connection takes; a file of certificates or a key cannot be read; the stream fails; `setReadTimeout` on a connection the program opened itself |
 | -920 | TB920 | The statement a `Canceller` cancelled |
 | -919 | 08006 | `ping`, `reset` or `changeUser` of a capability not granted, refused before anything is sent, the connection kept |
-| -919 | 28000 | `changeUser`: the server refuses the user or the credentials, and the connection fails |
+| -919 | 28000 | `changeUser`: the server refuses the user or the credentials, and the connection fails, as any refusal of it does |
 | -919 | 28000 | A statement of a session whose user was dropped: the server ends the session, and the connection is lost (turborel#121) |
 | -919 | 28T02 | A statement on a compute node whose certificate binds it to other ranges than the one asked: given whole, the connection kept, never retried (RULES.md D23, turborel#120) |
 | -913 | 40002 | `terminate`: the commit at the session's end fails, and the transaction is rolled back |

@@ -470,4 +470,22 @@ class StatementsTest {
                                 .encode()),
                 sent);
     }
+
+    /**
+     * Verifies: [PROTOCOL ChangeUser 'U'] a ChangeUser refused fails the connection, whatever the
+     * refusal's SQLSTATE: 0P000 of a role not granted, class 28 of any SQLCODE, or another; nothing
+     * is sent on it after.
+     */
+    @Test
+    void aChangeUserRefusedFailsTheConnection() throws TurborelException {
+        for (String state : List.of("0P000", "28000", "42000")) {
+            Connection connection =
+                    after(List.of(Capability.CHANGE_USER, Capability.ROLE), Script.error(-551, state), complete());
+            TurborelException refused = assertThrows(
+                    TurborelException.class, () -> connection.controls().changeUser("bob", new Trust(), "CLERK"));
+            assertEquals(state, refused.getSQLState(), "given whole");
+            assertTrue(connection.isLost(), state + ": the connection failed");
+            assertThrows(TurborelException.class, () -> connection.statements().query("VALUES 1"));
+        }
+    }
 }

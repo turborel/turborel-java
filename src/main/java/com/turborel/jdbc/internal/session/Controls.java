@@ -75,8 +75,8 @@ public final class Controls {
      * @param user the user, read as an identifier
      * @param mechanism what proves the user
      * @param role the role, read as an identifier, or none for the new user's default role
-     * @throws TurborelException the server's refusal, as SQLSTATE 0P000 of a role not granted, which
-     *     closes the connection; a connection failure: {@code change-user}, or {@code role} for a
+     * @throws TurborelException the server's refusal, whatever its SQLSTATE, as 0P000 of a role
+     *     not granted, which fails the connection; a connection failure: {@code change-user}, or {@code role} for a
      *     role named, not granted, or the server gone
      */
     public void changeUser(String user, Mechanism mechanism, @Nullable String role) throws TurborelException {
@@ -91,6 +91,8 @@ public final class Controls {
                 mechanism.ready();
                 connection.renewed(ready);
                 return;
+            } else if (reply instanceof Reply.Error error) {
+                throw connection.lostBy(error.failure().toException());
             } else {
                 throw statements.unexpected(reply, "the server sent no Ready");
             }
