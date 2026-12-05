@@ -717,19 +717,20 @@ why. A server gone is known by the SQLSTATE alone, never by SQLCODE
 a write, whose server is well. turborel-client has no such note; the
 drivers keep it so a pool never returns to a server gone.
 
-#### D22. A result set of a server cursor is closed as its transaction ends, its cursor's Close sent
+#### D22. A result set of a server cursor is closed as its transaction ends, nothing sent for its cursor
 
 JDBC's CLOSE_CURSORS_AT_COMMIT, the one holdability the driver takes,
-closes a result set at commit. The server keeps a cursor open past the
-COMMIT or ROLLBACK that ends its transaction, so its statement executed
-again fails with 24000, "the cursor is open", until a Close
-(turborel#119). So `commit`, `rollback` and `setAutoCommit(true)` close
-each result set a server cursor is open under, forward or scrollable,
-sending its Close before the transaction ends; a transaction ended
-otherwise, by COMMIT or ROLLBACK run as SQL or a rollback of class 40,
-closes them as the driver learns it, a Close the server answers 24000,
-its cursor ended already as a server without the defect does, being no
-failure. Rows read whole, of no cursor, stay readable.
+closes a result set at commit. A transaction's end closes every cursor
+opened in it on the server, scrollable or not, whatever ends it, and an
+Execute of its statement opens it anew with no Close before it
+(Turborel's RULES.md D3680). So after `commit`, `rollback` or
+`setAutoCommit(true)`, and after any statement that leaves no
+transaction active, as a COMMIT or ROLLBACK run as SQL or a rollback of
+class 40, the driver closes each result set a server cursor was open
+under, forward or scrollable, sending nothing for the cursor, whose
+Close would fail with 24000; a statement prepared for that result set
+alone is still deallocated. Rows read whole, of no cursor, stay
+readable.
 
 #### D23. Class 28 of SQLCODE -919 ends the connection, but 28T02, after which the server keeps the session
 

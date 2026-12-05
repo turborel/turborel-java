@@ -37,6 +37,11 @@ interface Rows {
         return false;
     }
 
+    /** Takes the cursor as ended with its transaction, so closing the rows sends no Close for it. */
+    default void cursorEnded() {
+        // Rows held have no cursor.
+    }
+
     /**
      * Rows held.
      *
@@ -105,6 +110,11 @@ interface Rows {
         @Override
         public boolean holdsCursor() {
             return open && more;
+        }
+
+        @Override
+        public void cursorEnded() {
+            more = false;
         }
 
         @Override

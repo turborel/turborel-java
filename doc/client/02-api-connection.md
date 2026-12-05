@@ -32,8 +32,8 @@ the statement; granted `fetch-ends`, a query read by a cursor ends it
 as its last row is read or the cursor closed. `setAutoCommit(false)` leaves the next
 transaction open until `commit` or `rollback`, which send COMMIT and
 ROLLBACK; `setAutoCommit(true)` within a transaction commits it first.
-Each closes first the result sets a server cursor is open under
-([ResultSet and Metadata](04-api-result-sets.md), turborel#119).
+Each closes the result sets a server cursor was open under, which the
+transaction's end closed ([ResultSet and Metadata](04-api-result-sets.md)).
 `commit` and `rollback` under autocommit are refused.
 
 **Isolation.** `setTransactionIsolation` sets the session setting

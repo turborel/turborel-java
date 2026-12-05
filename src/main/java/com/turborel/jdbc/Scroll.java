@@ -278,8 +278,15 @@ final class Scroll {
         return source.server() && !closed;
     }
 
-    void close() throws SQLException {
+    /** Takes the cursor as ended with its transaction, so closing sends no Close for it. */
+    void cursorEnded() {
         closed = true;
-        source.close();
+    }
+
+    void close() throws SQLException {
+        if (!closed) {
+            closed = true;
+            source.close();
+        }
     }
 }

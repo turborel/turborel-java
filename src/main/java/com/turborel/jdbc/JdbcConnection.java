@@ -104,12 +104,14 @@ final class JdbcConnection implements TurborelConnection {
         return ReadObject.object(v, column, this);
     }
 
-    /** Runs {@code sql}, a statement of the driver's own, within the session's transaction. */
+    /** Runs {@code sql}, a statement of the driver's own, as COMMIT, then marks what its end closed ({@link Holdability}). */
     void run(String sql) throws SQLException {
         open();
         try {
             session.statements().query(sql);
+            transactionChecked();
         } catch (SQLException failure) {
+            transactionCheckedAfter(failure);
             throw Errors.classed(failure);
         }
     }
@@ -207,7 +209,6 @@ final class JdbcConnection implements TurborelConnection {
     public void setAutoCommit(boolean autoCommit) throws SQLException {
         open();
         if (autoCommit && !session.autocommit() && session.inTransaction()) {
-            Holdability.ended(statements);
             run("COMMIT");
         }
         session.setAutocommit(autoCommit);
@@ -225,7 +226,6 @@ final class JdbcConnection implements TurborelConnection {
         if (session.autocommit()) {
             throw Errors.misuse("commit under autocommit, where each statement commits itself");
         }
-        Holdability.ended(statements);
         run("COMMIT");
     }
 
@@ -235,7 +235,6 @@ final class JdbcConnection implements TurborelConnection {
         if (session.autocommit()) {
             throw Errors.misuse("rollback under autocommit, where each statement commits itself");
         }
-        Holdability.ended(statements);
         run("ROLLBACK");
     }
 
@@ -271,7 +270,7 @@ final class JdbcConnection implements TurborelConnection {
         }
     }
 
-    /** Closes the result sets of server cursors if a statement left no transaction active ({@link Holdability}). */
+    /** Closes the result sets of server cursors if a statement ended the transaction ({@link Holdability}). */
     void transactionChecked() throws SQLException {
         Holdability.checked(session, statements);
     }

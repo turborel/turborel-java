@@ -15,7 +15,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
-/** Result sets closed at commit, their server cursors with them (turborel#119). */
+/** Result sets closed at commit, as their server cursors are (Turborel's RULES.md D3680). */
 @EnabledIfEnvironmentVariable(named = LiveServer.VARIABLE, matches = ".+")
 class LiveHoldabilityTest {
     /** How a transaction is ended: by the connection, or by SQL another statement runs. */
@@ -34,8 +34,7 @@ class LiveHoldabilityTest {
      * Verifies: [DESIGN] D22 a result set read by a server cursor, forward or scrollable, is closed
      * as its transaction ends, by commit, rollback, a COMMIT or ROLLBACK another statement runs, or
      * setAutoCommit(true), its cursor closed, so its statement executed again opens it anew and
-     * reads from the first row, never refused with 24000 as the server's cursor kept open past the
-     * transaction's end would make it (turborel#119).
+     * reads from the first row, no Close sent for the cursor the transaction's end closed.
      */
     @Test
     void aCursorIsClosedAsItsTransactionEnds() throws SQLException, IOException {

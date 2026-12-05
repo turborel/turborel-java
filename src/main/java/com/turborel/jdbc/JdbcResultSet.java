@@ -116,6 +116,11 @@ class JdbcResultSet extends ResultSetByName {
         return !closed && rows.holdsCursor();
     }
 
+    /** Takes its cursor as ended with its transaction, so closing it sends no Close. */
+    void cursorEnded() {
+        rows.cursorEnded();
+    }
+
     /** Sets the row it is on, as a scrollable result set moves. */
     final void current(@Nullable List<Value> on) {
         row = on;

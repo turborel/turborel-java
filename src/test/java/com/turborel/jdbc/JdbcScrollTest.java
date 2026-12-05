@@ -119,11 +119,11 @@ class JdbcScrollTest {
 
     /**
      * Verifies: [DESIGN] D22 a COMMIT another statement runs closes a result set of a server
-     * cursor, its Close sent; a server that ended the cursor with the transaction answers 24000,
-     * which is no failure, and the statement executes again (turborel#119).
+     * cursor, which the transaction's end closed: nothing is sent for the cursor, and the statement
+     * executes again with no Close before it.
      */
     @Test
-    void aCloseOfACursorTheServerEndedIsNoFailure() throws SQLException {
+    void aCursorEndedWithItsTransactionIsClosedSendingNothing() throws SQLException {
         JdbcConnection c = new JdbcConnection(
                 Scripted.after(
                         List.of(),
@@ -131,7 +131,6 @@ class JdbcScrollTest {
                         row(1),
                         Scripted.frame('S', new Writer()),
                         Scripted.complete(false),
-                        Scripted.error(-910, "24000", false),
                         row(1),
                         Scripted.frame('S', new Writer()),
                         Scripted.complete(true),
