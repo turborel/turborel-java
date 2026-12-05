@@ -34,6 +34,7 @@ public final class Told {
     private final Deque<Reply.Notice> notices = new ArrayDeque<>();
     private final Deque<Debugging.Event> events = new ArrayDeque<>();
     private @Nullable Consumer<Reply.Notice> handler;
+    private @Nullable Runnable whenGone;
     private @Nullable Long position;
     private Completed.@Nullable Fields completed;
     private @Nullable Integer compress;
@@ -123,6 +124,24 @@ public final class Told {
     @Nullable
     Long position() {
         return position;
+    }
+
+    /**
+     * Runs {@code passed} once the server answers that it is gone, TBS01 or TBR04, the connection
+     * then lost: connecting by several hosts passes that server for the next (RULES.md D21).
+     *
+     * @param passed what to run
+     */
+    public void whenGone(Runnable passed) {
+        whenGone = passed;
+    }
+
+    /** Notes the server gone, as an Error of TBS01 or TBR04 says. */
+    void gone() {
+        Runnable passed = whenGone;
+        if (passed != null) {
+            passed.run();
+        }
     }
 
     /**

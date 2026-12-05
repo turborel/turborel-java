@@ -28,6 +28,7 @@ turborel-client, does: TCP, Unix sockets and Windows named pipes, TLS
 groups chosen, a client certificate from a
 file or held in memory, SCRAM-SHA-256 and SCRAM-SHA-256-PLUS, the
 database and role a connection names, prepared statements and cursors,
+scrollable ones *(extension)* among them,
 large objects, bulk copy (by column, where the server grants it), import and export, settings from a URI, the
 environment and service and password files, several servers, pipelines
 and pools, and the routine debugger *(extension)*.
@@ -37,7 +38,8 @@ connects, runs and prepares statements, controls its session, reads and
 writes large objects, copies, imports and exports rows, and connects by
 settings to one of several servers, pipelines requests, pools
 connections and holds an SQL-agent's named connections; and over it
-JDBC 4.3's driver, connections, statements, result sets and metadata
+JDBC 4.3's driver, connections, statements, result sets, scroll-insensitive
+ones too, and metadata
 serve programs and database tools, DBeaver and DataGrip among them; a
 connection closed with a transaction open rolls it back first. What
 JDBC has no place for, as the routine debugger, is the driver's own

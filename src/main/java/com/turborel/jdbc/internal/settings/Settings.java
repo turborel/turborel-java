@@ -54,6 +54,10 @@ public final class Settings {
     private static final int KEEP_EMPTY = -1;
 
     private final List<Host> hosts;
+
+    /** The hosts whose server answered that it is gone, TBS01 or TBR04: passed by every connection made after. */
+    private final java.util.Set<Host> gone = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     private final String user;
     private final @Nullable String password;
     private final TlsMode tlsMode;
@@ -496,6 +500,16 @@ public final class Settings {
      */
     public Connection connect() throws TurborelException {
         return Failover.connect(this);
+    }
+
+    /** Notes {@code host}'s server gone, so a connection of these settings passes it. */
+    void gone(Host host) {
+        gone.add(host);
+    }
+
+    /** Whether {@code host}'s server answered that it is gone. */
+    boolean isGone(Host host) {
+        return gone.contains(host);
     }
 
     /** Never the password. */

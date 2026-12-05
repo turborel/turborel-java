@@ -3,6 +3,7 @@ package com.turborel.jdbc.internal.session;
 import com.turborel.jdbc.TurborelException;
 import com.turborel.jdbc.internal.codec.Broken;
 import com.turborel.jdbc.internal.codec.Completed;
+import com.turborel.jdbc.internal.codec.Failure;
 import com.turborel.jdbc.internal.codec.FrameHeader;
 import com.turborel.jdbc.internal.codec.Frames;
 import com.turborel.jdbc.internal.codec.Octets;
@@ -164,7 +165,11 @@ final class Receiver {
             connection.ended(c.active(), c.sqlstate().startsWith(WARNING_CLASS) ? c.sqlstate() : null);
             connection.told().completed(c.fields());
         } else if (reply instanceof Reply.Error error) {
-            connection.ended(error.failure().active(), null);
+            Failure failure = error.failure();
+            connection.ended(failure.active() && !Failure.rolledBack(failure.sqlstate()), null);
+            if (Failure.gone(failure.sqlstate())) {
+                connection.told().gone();
+            }
         } else if (reply instanceof Reply.Ready) {
             // Ready ends a login or a ChangeUser, which renews the session as Reset does.
             connection.ended(false, null);

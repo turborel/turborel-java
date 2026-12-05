@@ -88,6 +88,10 @@ final class Script implements Duplex {
     }
 
     static byte[] error(int sqlcode, String sqlstate) throws TurborelException {
+        return error(sqlcode, sqlstate, false);
+    }
+
+    static byte[] error(int sqlcode, String sqlstate, boolean active) throws TurborelException {
         return frame(
                 'E',
                 new Writer()
@@ -96,7 +100,7 @@ final class Script implements Duplex {
                         .string("refused")
                         .flag(false)
                         .flag(false)
-                        .flag(false));
+                        .flag(active));
     }
 
     /** A Complete of SQLCODE 0, no transaction active after it, its tail empty. */

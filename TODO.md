@@ -52,4 +52,4 @@ Nothing is open. Every row M7 named is done.
 ## M8 Parity audit
 
 Nothing is open. Every row was checked against turborel-client and the
-spec at 41a79d2e, the coverage floor held.
+spec at 0b9659c8, the coverage floor held.

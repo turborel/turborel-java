@@ -3,6 +3,7 @@ package com.turborel.jdbc;
 import com.turborel.jdbc.internal.codec.Called;
 import com.turborel.jdbc.internal.codec.DataType;
 import com.turborel.jdbc.internal.codec.Value;
+import com.turborel.jdbc.internal.session.Capability;
 import com.turborel.jdbc.internal.session.Pipeline;
 import java.io.IOException;
 import java.io.InputStream;
@@ -134,7 +135,11 @@ class JdbcPreparedStatement extends JdbcStatement implements PreparedStatement {
     boolean runPrepared() throws SQLException {
         List<Value> given = values();
         return running(() -> {
-            if (fetchRows() > 0 && !prepared.columns().isEmpty()) {
+            boolean query = !prepared.columns().isEmpty();
+            if (scrollable() && query && connection.session().granted().contains(Capability.SCROLL)) {
+                return scrolled(prepared, statements().openScrollable(prepared, given, window()));
+            }
+            if (fetchRows() > 0 && query && !scrollable()) {
                 return cursor(prepared, statements().openCursor(prepared, given, fetchRows()), false);
             }
             return outcome(statements().execute(prepared, given));

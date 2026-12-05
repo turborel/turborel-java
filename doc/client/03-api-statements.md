@@ -17,7 +17,8 @@ CallableStatement call = conn.prepareCall("{call P(?, ?)}");
 
 Each is JDBC 4.3's interface, of a result set that is forward-only,
 read-only and closed at commit (`TYPE_FORWARD_ONLY`,
-`CONCUR_READ_ONLY`, `CLOSE_CURSORS_AT_COMMIT`).
+`CONCUR_READ_ONLY`, `CLOSE_CURSORS_AT_COMMIT`) unless it is made
+`TYPE_SCROLL_INSENSITIVE` ([ResultSet and Metadata](04-api-result-sets.md)).
 
 ## DESCRIPTION
 

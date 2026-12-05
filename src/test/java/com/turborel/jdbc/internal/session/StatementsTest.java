@@ -399,4 +399,75 @@ class StatementsTest {
         assertFalse(connection.isLost());
         assertTrue(connection.statements().query("SELECT") instanceof Outcome.Done);
     }
+
+    /**
+     * Verifies: [PROTOCOL Execute 'E'] granted {@code scroll}, a query's cursor is opened scrollable
+     * by Execute's tag 23, and [PROTOCOL Fetch 'F'] moved by Fetch's tag 24, the row moved to the
+     * first sent; not granted, both are refused before anything is sent (SQLSTATE 08006, the
+     * connection kept).
+     */
+    @Test
+    void aScrollableCursorNeedsScroll() throws TurborelException {
+        Statement select = new Statement(0, List.of(), List.of());
+        Connection plain = after(List.of());
+        assertEquals(
+                "08006",
+                assertThrows(TurborelException.class, () -> plain.statements().openScrollable(select, List.of(), 1))
+                        .getSQLState());
+        assertEquals(
+                "08006",
+                assertThrows(
+                                TurborelException.class,
+                                () -> plain.statements()
+                                        .fetch(select, 1, com.turborel.jdbc.internal.codec.Orientation.LAST))
+                        .getSQLState());
+        assertFalse(plain.isLost());
+        Connection scroll = after(List.of(Capability.SCROLL), rows(1), suspended(), rows(1), complete());
+        int login = Scripted.written(scroll).length;
+        assertTrue(scroll.statements().openScrollable(select, List.of(), 1).more());
+        Batch last = scroll.statements().fetch(select, 1, com.turborel.jdbc.internal.codec.Orientation.LAST);
+        assertEquals(1, last.rows().size());
+        assertFalse(last.more());
+        byte[] sent = java.util.Arrays.copyOfRange(Scripted.written(scroll), login, Scripted.written(scroll).length);
+        byte[] expected = Script.cat(
+                new com.turborel.jdbc.internal.codec.Request.Execute(0, List.of(), 1, false, List.of(), 0, true)
+                        .encode(),
+                new com.turborel.jdbc.internal.codec.Request.Fetch(
+                                0, 1, 0, com.turborel.jdbc.internal.codec.Orientation.LAST)
+                        .encode());
+        assertArrayEquals(expected, sent);
+    }
+
+    /**
+     * Verifies: [PROTOCOL Execute 'E'] a numbered cursor, granted {@code cursors} and {@code
+     * scroll}, is opened scrollable by tag 23 after its number, and [PROTOCOL Fetch 'F'] moved by
+     * tag 24 after it; without {@code cursors}, a number other than 0 is refused before anything is
+     * sent.
+     */
+    @Test
+    void aNumberedCursorScrolls() throws TurborelException {
+        Statement select = new Statement(0, List.of(), List.of());
+        Statements.Cursor third = new Statements.Cursor(select, 3);
+        Connection scrollOnly = after(List.of(Capability.SCROLL));
+        assertThrows(TurborelException.class, () -> scrollOnly.statements().openScrollable(third, List.of(), 1));
+        assertThrows(
+                TurborelException.class,
+                () -> scrollOnly.statements().fetch(third, 1, com.turborel.jdbc.internal.codec.Orientation.FIRST));
+        Connection both =
+                after(List.of(Capability.CURSORS, Capability.SCROLL), rows(1), suspended(), rows(1), suspended());
+        int login = Scripted.written(both).length;
+        assertTrue(both.statements().openScrollable(third, List.of(), 1).more());
+        assertTrue(both.statements()
+                .fetch(third, 1, com.turborel.jdbc.internal.codec.Orientation.relative(-1))
+                .more());
+        byte[] sent = java.util.Arrays.copyOfRange(Scripted.written(both), login, Scripted.written(both).length);
+        assertArrayEquals(
+                Script.cat(
+                        new com.turborel.jdbc.internal.codec.Request.Execute(0, List.of(), 1, false, List.of(), 3, true)
+                                .encode(),
+                        new com.turborel.jdbc.internal.codec.Request.Fetch(
+                                        0, 1, 3, com.turborel.jdbc.internal.codec.Orientation.relative(-1))
+                                .encode()),
+                sent);
+    }
 }

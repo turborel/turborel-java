@@ -71,6 +71,20 @@ public final class Scripted {
     }
 
     /**
+     * An Error of {@code sqlcode} and {@code sqlstate}, a transaction active after it if {@code
+     * active}.
+     *
+     * @param sqlcode its SQLCODE
+     * @param sqlstate its SQLSTATE
+     * @param active whether a transaction is active after it
+     * @return its frame
+     * @throws TurborelException never
+     */
+    public static byte[] error(int sqlcode, String sqlstate, boolean active) throws TurborelException {
+        return Script.error(sqlcode, sqlstate, active);
+    }
+
+    /**
      * A frame of {@code kind} whose body is {@code body}'s.
      *
      * @param kind its kind

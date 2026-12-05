@@ -153,7 +153,7 @@ class FailoverTest {
         }
     }
 
-    private static Settings settings(String uri) throws TurborelException {
+    static Settings settings(String uri) throws TurborelException {
         return Settings.resolveIn(Options.fromUri(uri), name -> null);
     }
 
@@ -259,7 +259,7 @@ class FailoverTest {
      * it as Turborel's server does, so no reset of a close with the Hello unread, as Windows sends
      * one, loses the Error before the client reads it.
      */
-    private static Thread refuses(ServerSocket server, String sqlstate) {
+    static Thread refuses(ServerSocket server, String sqlstate) {
         Thread thread = new Thread(() -> {
             try (Socket accepted = server.accept()) {
                 accepted.getOutputStream()
@@ -314,7 +314,7 @@ class FailoverTest {
     }
 
     /** A server on loopback that answers one connection with Ready and reads until the client closes. */
-    private static Thread readyOnce(ServerSocket server) throws IOException {
+    static Thread readyOnce(ServerSocket server) throws IOException {
         server.setSoTimeout(0);
         Thread thread = new Thread(() -> {
             try (Socket accepted = server.accept()) {

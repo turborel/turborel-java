@@ -30,6 +30,15 @@ public record Failure(
     /** Connection does not exist, which names another connection and leaves this one. */
     private static final String NO_CONNECTION = "08003";
 
+    /**
+     * The SQLSTATEs of a server gone, which serves nothing until it is stopped: TBS01, a database
+     * whose store a newer opener took, and TBR04, a member removed from its replica group.
+     */
+    private static final java.util.Set<String> GONE = java.util.Set.of("TBS01", "TBR04");
+
+    /** The SQLSTATE class of a transaction rolled back. */
+    private static final String ROLLBACK_CLASS = "40";
+
     /** The SQLSTATE class of invalid authorization. */
     private static final String AUTHORIZATION_CLASS = "28";
 
@@ -54,8 +63,34 @@ public record Failure(
      */
     static boolean endsConnection(int sqlcode, String sqlstate) {
         boolean connecting = sqlcode == Broken.SQLCODE;
-        return (sqlstate.startsWith(CONNECTION_CLASS) && !sqlstate.equals(NO_CONNECTION))
-                || (connecting && sqlstate.startsWith(AUTHORIZATION_CLASS));
+        boolean refused = connecting && sqlstate.startsWith(AUTHORIZATION_CLASS);
+        boolean exception = sqlstate.startsWith(CONNECTION_CLASS) && !sqlstate.equals(NO_CONNECTION);
+        return exception || refused || gone(sqlstate);
+    }
+
+    /**
+     * Whether {@code sqlstate} says its server is gone ([PROTOCOL Errors and notices]): TBS01, a
+     * database kept in a store whose directory a newer opener took, or TBR04, a member removed
+     * from its replica group, each serving nothing, reads included, until it is stopped. The
+     * driver sends that server nothing more on its own and, of several hosts, passes it for the
+     * next.
+     *
+     * @param sqlstate the SQLSTATE
+     * @return whether the server is gone
+     */
+    public static boolean gone(@Nullable String sqlstate) {
+        return sqlstate != null && GONE.contains(sqlstate);
+    }
+
+    /**
+     * Whether {@code sqlstate} says its transaction was rolled back, class 40: the transaction
+     * ended, whatever else the Error says.
+     *
+     * @param sqlstate the SQLSTATE
+     * @return whether rolled back
+     */
+    public static boolean rolledBack(String sqlstate) {
+        return sqlstate.startsWith(ROLLBACK_CLASS);
     }
 
     /**

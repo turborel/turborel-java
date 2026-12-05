@@ -391,4 +391,58 @@ class LiveJdbcStatementTest {
             assertTrue(c.isValid(0), "the connection goes on");
         }
     }
+
+    /**
+     * Verifies: [CLIENT Prepared statements] a scroll-insensitive PreparedStatement's query opens a
+     * scrollable cursor the server moves: next, previous, first, last, absolute from either end and
+     * relative, the row moved to the one it is on and numbered, a window of the fetch size read at a
+     * time; off either end it is on none and its cursor stays open, a move back finding the row at
+     * that end; closing the result set closes the cursor.
+     */
+    @Test
+    void aScrollInsensitivePreparedQueryScrollsOnTheServer() throws SQLException, IOException {
+        try (Connection c = LiveJdbc.connect();
+                Statement s = c.createStatement()) {
+            s.execute("CREATE TABLE JDBC_SCROLLED (N INTEGER)");
+            StringBuilder values = new StringBuilder();
+            for (int i = 1; i <= 250; i++) {
+                values.append(i == 1 ? "" : ", ").append('(').append(i).append(')');
+            }
+            s.execute("INSERT INTO JDBC_SCROLLED VALUES " + values);
+            try (PreparedStatement p = c.prepareStatement(
+                    "SELECT N FROM JDBC_SCROLLED WHERE N > ? ORDER BY N",
+                    ResultSet.TYPE_SCROLL_INSENSITIVE,
+                    ResultSet.CONCUR_READ_ONLY)) {
+                p.setFetchSize(7);
+                p.setInt(1, 0);
+                try (ResultSet rs = p.executeQuery()) {
+                    assertEquals(ResultSet.TYPE_SCROLL_INSENSITIVE, rs.getType());
+                    assertTrue(rs.next());
+                    assertEquals(1, rs.getInt(1));
+                    assertTrue(rs.last());
+                    assertEquals(250, rs.getInt(1));
+                    assertEquals(250, rs.getRow(), "the last numbered, its rows counted");
+                    assertTrue(rs.previous());
+                    assertEquals(249, rs.getInt(1));
+                    assertTrue(rs.absolute(100));
+                    assertEquals(100, rs.getInt(1));
+                    assertTrue(rs.absolute(-10));
+                    assertEquals(241, rs.getInt(1));
+                    assertTrue(rs.relative(-40));
+                    assertEquals(201, rs.getInt(1));
+                    assertTrue(rs.first());
+                    assertEquals(1, rs.getInt(1));
+                    assertFalse(rs.absolute(251));
+                    assertTrue(rs.isAfterLast());
+                    assertTrue(rs.previous(), "back from after the last");
+                    assertEquals(250, rs.getInt(1));
+                    assertFalse(rs.relative(-300));
+                    assertTrue(rs.isBeforeFirst());
+                    assertTrue(rs.next());
+                    assertEquals(1, rs.getInt(1));
+                }
+            }
+            s.execute("DROP TABLE JDBC_SCROLLED CASCADE");
+        }
+    }
 }

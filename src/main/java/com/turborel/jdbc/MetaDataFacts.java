@@ -389,12 +389,12 @@ abstract class MetaDataFacts extends MetaDataLimits {
 
     @Override
     public boolean supportsResultSetType(int p0) throws java.sql.SQLException {
-        return p0 == java.sql.ResultSet.TYPE_FORWARD_ONLY;
+        return p0 == java.sql.ResultSet.TYPE_FORWARD_ONLY || p0 == java.sql.ResultSet.TYPE_SCROLL_INSENSITIVE;
     }
 
     @Override
     public boolean supportsResultSetConcurrency(int p0, int p1) throws java.sql.SQLException {
-        return p0 == java.sql.ResultSet.TYPE_FORWARD_ONLY && p1 == java.sql.ResultSet.CONCUR_READ_ONLY;
+        return supportsResultSetType(p0) && p1 == java.sql.ResultSet.CONCUR_READ_ONLY;
     }
 
     @Override

@@ -225,8 +225,16 @@ public sealed interface Request
      * @param attributes the request's attributes, tag 1
      * @param cursor tag 3, the cursor's number, 0 unless the capability cursors names another, a {@code
      *     u32}
+     * @param scroll tag 23, with {@code scroll}: a query's cursor opened scrollable
      */
-    record Execute(long statement, List<Value> values, long rows, boolean ends, List<Attribute> attributes, long cursor)
+    record Execute(
+            long statement,
+            List<Value> values,
+            long rows,
+            boolean ends,
+            List<Attribute> attributes,
+            long cursor,
+            boolean scroll)
             implements Request {
         /**
          * An Execute of the fields given.
@@ -237,6 +245,7 @@ public sealed interface Request
          * @param ends whether the transaction ends with it
          * @param attributes the attributes, copied
          * @param cursor the cursor's number
+         * @param scroll whether its cursor is opened scrollable
          */
         public Execute {
             values = List.copyOf(values);
@@ -250,6 +259,9 @@ public sealed interface Request
             w.u32(rows).flag(ends);
             Attribute.write(w, attributes);
             Requests.cursor(w, cursor);
+            if (scroll) {
+                w.u8(Tail.SCROLL);
+            }
             return Frames.frame(EXECUTE, w.toByteArray());
         }
     }
@@ -260,12 +272,32 @@ public sealed interface Request
      * @param statement the statement's number, a {@code u32}
      * @param rows the most rows sent, 0 for all, a {@code u32}
      * @param cursor tag 3, the cursor's number, a {@code u32}
+     * @param orientation tag 24, with {@code scroll}: how a scrollable cursor moves first; none,
+     *     NEXT
      */
-    record Fetch(long statement, long rows, long cursor) implements Request {
+    record Fetch(
+            long statement,
+            long rows,
+            long cursor,
+            @Nullable Orientation orientation) implements Request {
+        /**
+         * A Fetch that moves NEXT.
+         *
+         * @param statement the statement's number
+         * @param rows the most rows sent
+         * @param cursor the cursor's number
+         */
+        public Fetch(long statement, long rows, long cursor) {
+            this(statement, rows, cursor, null);
+        }
+
         @Override
         public byte[] encode() throws TurborelException {
             Writer w = new Writer().u32(statement).u32(rows);
             Requests.cursor(w, cursor);
+            if (orientation != null) {
+                orientation.write(w);
+            }
             return Frames.frame(FETCH, w.toByteArray());
         }
     }

@@ -4,6 +4,7 @@ import com.turborel.jdbc.TurborelException;
 import com.turborel.jdbc.internal.codec.Attribute;
 import com.turborel.jdbc.internal.codec.Column;
 import com.turborel.jdbc.internal.codec.Completed;
+import com.turborel.jdbc.internal.codec.Orientation;
 import com.turborel.jdbc.internal.codec.Reply;
 import com.turborel.jdbc.internal.codec.Request;
 import com.turborel.jdbc.internal.codec.Value;
@@ -134,7 +135,7 @@ public final class Statements {
     /** An Execute of {@code statement} with {@code values}, all its rows, the transaction ended with it if {@code ends}. */
     static Request.Execute executeRequest(
             Statement statement, List<Value> values, boolean ends, List<Attribute> attributes) {
-        return new Request.Execute(statement.number(), values, 0, ends, attributes, 0);
+        return new Request.Execute(statement.number(), values, 0, ends, attributes, 0, false);
     }
 
     /** The outcome of an Execute of {@code statement} sent: its rows, all of them, or its completion. */
@@ -175,11 +176,85 @@ public final class Statements {
      *     failure for a number other than 0 if the capability {@code "cursors"} was not granted
      */
     public Batch openCursor(Cursor cursor, List<Value> values, long rows) throws TurborelException {
+        return open(cursor, values, rows, false);
+    }
+
+    /** Opens {@code cursor}, scrollable or not. */
+    private Batch open(Cursor cursor, List<Value> values, long rows, boolean scroll) throws TurborelException {
         connection.needs(cursor.number() == 0, Capability.CURSORS);
+        connection.needs(!scroll, Capability.SCROLL);
         boolean ends = connection.autocommit() && connection.granted().contains(Capability.FETCH_ENDS);
         long statement = cursor.statement().number();
         connection.send(new Request.Execute(
-                statement, values, rows, ends, connection.told().attributes(), cursor.number()));
+                statement, values, rows, ends, connection.told().attributes(), cursor.number(), scroll));
+        return rows();
+    }
+
+    /**
+     * Opens {@code statement}'s cursor scrollable, Execute's tag 23 ([PROTOCOL Execute 'E'],
+     * *(extension)*): read-only, its first {@code rows} rows sent as any cursor's, all if 0, and open
+     * past its last row until it is closed or the transaction ends, a Fetch moving it by any
+     * {@link Orientation}. Under autocommit with {@code fetch-ends}, the transaction ends at its
+     * Close alone.
+     *
+     * @param statement the statement, a query
+     * @param values a value for each parameter
+     * @param rows the most rows taken now, 0 for all
+     * @return the rows, and whether the last move found a row
+     * @throws TurborelException as {@link #openCursor(Statement, List, long)}'s; a connection
+     *     failure if {@code scroll} was not granted
+     */
+    public Batch openScrollable(Statement statement, List<Value> values, long rows) throws TurborelException {
+        return open(new Cursor(statement, 0), values, rows, true);
+    }
+
+    /**
+     * Opens the cursor {@code cursor} names scrollable, as {@link #openScrollable(Statement, List,
+     * long)} opens a statement's one.
+     *
+     * @param cursor the statement and the cursor's number
+     * @param values a value for each parameter
+     * @param rows the most rows taken now, 0 for all
+     * @return the rows, and whether the last move found a row
+     * @throws TurborelException as {@link #openScrollable(Statement, List, long)}'s; a connection
+     *     failure for a number other than 0 if the capability {@code "cursors"} was not granted
+     */
+    public Batch openScrollable(Cursor cursor, List<Value> values, long rows) throws TurborelException {
+        return open(cursor, values, rows, true);
+    }
+
+    /**
+     * At most {@code rows} rows of {@code statement}'s scrollable cursor, all if 0, after it moves
+     * by {@code orientation}, Fetch's tag 24 ([PROTOCOL Fetch 'F'], *(extension)*): the row moved
+     * to is the first. A move before the first row or after the last finds none, the cursor left
+     * there and open; a Fetch that fails leaves it where it was.
+     *
+     * @param statement the statement
+     * @param rows the most rows taken, 0 for all
+     * @param orientation how it moves
+     * @return the rows, and whether the last move found a row
+     * @throws TurborelException the server's: SQLSTATE 42000 of a cursor not scrollable, 24000 of
+     *     one not open; a connection failure if {@code scroll} was not granted
+     */
+    public Batch fetch(Statement statement, long rows, Orientation orientation) throws TurborelException {
+        return fetch(new Cursor(statement, 0), rows, orientation);
+    }
+
+    /**
+     * At most {@code rows} rows of the scrollable cursor {@code cursor} names, after it moves by
+     * {@code orientation}, as {@link #fetch(Statement, long, Orientation)}.
+     *
+     * @param cursor the statement and the cursor's number
+     * @param rows the most rows taken, 0 for all
+     * @param orientation how it moves
+     * @return the rows, and whether the last move found a row
+     * @throws TurborelException as {@link #fetch(Statement, long, Orientation)}'s; a connection
+     *     failure for a number other than 0 if the capability {@code "cursors"} was not granted
+     */
+    public Batch fetch(Cursor cursor, long rows, Orientation orientation) throws TurborelException {
+        connection.needs(cursor.number() == 0, Capability.CURSORS);
+        connection.needs(false, Capability.SCROLL);
+        connection.send(new Request.Fetch(cursor.statement().number(), rows, cursor.number(), orientation));
         return rows();
     }
 

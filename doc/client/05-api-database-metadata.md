@@ -57,8 +57,8 @@ kept in upper case, delimited ones as written, quoted by `"`; nulls
 sort high; transactions, the four isolation levels, READ COMMITTED by
 default, savepoints, batches, generated keys, stored procedures, outer
 joins, full ones too, subqueries and UNION are supported; a schema may
-qualify a name wherever one is used. Result sets are forward-only and
-read-only, closed at commit; statements stay open across commits.
+qualify a name wherever one is used. Result sets are forward-only or
+scroll-insensitive, read-only, closed at commit; statements stay open across commits.
 
 ## ERRORS
 

@@ -109,10 +109,10 @@ class RequestTest {
     void executeCarriesValuesAndItsTail() throws TurborelException {
         List<Value> values = List.of(new Value.Truth(true), Value.NULL);
         byte[] first = frame('E', u32(3), u32(2), u8(14), u8(1), u8(0), u32(0), u8(1));
-        assertArrayEquals(first, new Request.Execute(3, values, 0, true, NONE, 0).encode());
+        assertArrayEquals(first, new Request.Execute(3, values, 0, true, NONE, 0, false).encode());
         byte[] tailed = frame(
                 'E', u32(3), u32(0), u32(50), u8(0), u8(1), u32(1), str("traceparent"), str("00-1"), u8(3), u32(2));
-        assertArrayEquals(tailed, new Request.Execute(3, List.of(), 50, false, TRACE, 2).encode());
+        assertArrayEquals(tailed, new Request.Execute(3, List.of(), 50, false, TRACE, 2, false).encode());
     }
 
     /**
@@ -222,5 +222,41 @@ class RequestTest {
         Request typed = new Request.CopyColumns(List.of(List.of(new Value.Exact(java.math.BigInteger.ONE, 0))));
         assertMisuse(typed::encode);
         assertTrue(Request.CopyColumns.text(List.of(Value.NULL, new Value.Text(""))));
+    }
+
+    /**
+     * Verifies: [PROTOCOL Fetch 'F'] a Fetch moves a scrollable cursor by tag 24, its orientation a
+     * byte, 1 PRIOR, 2 FIRST, 3 LAST, 4 ABSOLUTE and 5 RELATIVE, the last two an {@code i64 as u64}
+     * after it; without it, NEXT. [PROTOCOL Execute 'E'] tag 23, nothing after it, opens the cursor
+     * scrollable.
+     */
+    @Test
+    void scrollTags() throws TurborelException {
+        assertArrayEquals(
+                frame('F', u32(1), u32(0), u8(24), u8(2)), new Request.Fetch(1, 0, 0, Orientation.FIRST).encode());
+        assertArrayEquals(
+                frame('F', u32(1), u32(0), u8(24), u8(3)), new Request.Fetch(1, 0, 0, Orientation.LAST).encode());
+        assertArrayEquals(
+                frame('F', u32(1), u32(5), u8(24), u8(5), u64(3)),
+                new Request.Fetch(1, 5, 0, Orientation.relative(3)).encode());
+        assertArrayEquals(frame('F', u32(1), u32(5)), new Request.Fetch(1, 5, 0).encode(), "NEXT, no tag");
+        assertArrayEquals(
+                frame('E', u32(1), u32(0), u32(0), u8(0)),
+                new Request.Execute(1, List.of(), 0, false, List.of(), 0, false).encode(),
+                "forward only, no tag 23");
+    }
+
+    /**
+     * Verifies: [PROTOCOL Values] no value is sent with tag 18 or 19, the large object types' tags:
+     * a value of either is refused before it is sent (SQLCODE -910, SQLSTATE TB910); every other
+     * tag a value has is taken.
+     */
+    @Test
+    void noValueOfTag18Or19IsSent() throws TurborelException {
+        assertMisuse(() -> ValueCodec.sendable(18));
+        assertMisuse(() -> ValueCodec.sendable(19));
+        for (int tag : new int[] {0, 1, 17, 20, 21, 27}) {
+            ValueCodec.sendable(tag);
+        }
     }
 }

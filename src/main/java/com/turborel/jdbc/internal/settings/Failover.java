@@ -7,6 +7,7 @@ import com.turborel.jdbc.internal.auth.Mechanism;
 import com.turborel.jdbc.internal.auth.Scram;
 import com.turborel.jdbc.internal.auth.Trust;
 import com.turborel.jdbc.internal.codec.Broken;
+import com.turborel.jdbc.internal.codec.Failure;
 import com.turborel.jdbc.internal.session.Connect;
 import com.turborel.jdbc.internal.session.Connection;
 import com.turborel.jdbc.internal.session.Login;
@@ -33,7 +34,10 @@ import org.jspecify.annotations.Nullable;
  * is kept; another is left and the next tried, but a refusal not to be retried (08T01) is given
  * whole at once. A round that kept none, one host refusing while its database is opened again
  * (08T02), is made again after a wait ({@link Again}). No server kept, the failure says why each was not.
- * As Turborel's {@code client/src/failover.rs}.
+ * A host whose server answered that it is gone, TBS01 or TBR04, as it was connected to or later on
+ * a connection it made, is passed by every connection of the same settings after, a pool's too,
+ * never sent anything again on the driver's own (RULES.md D21). As Turborel's {@code
+ * client/src/failover.rs}, which has no gone host.
  */
 final class Failover {
     /** The multiplier of the generator that orders hosts at random (Knuth's MMIX linear congruential generator). */
@@ -56,6 +60,10 @@ final class Failover {
 
     /** The nanoseconds of a millisecond. */
     private static final int NANOS_PER_MILLI = 1_000_000;
+
+    /** Why a host is passed: its server answered that it is gone. */
+    private static final String GONE_PASSED = "[CLIENT Several servers] passed: its server answered that it is gone"
+            + " (SQLSTATE TBS01 or TBR04) and serves nothing until it is stopped";
 
     private Failover() {}
 
@@ -134,12 +142,20 @@ final class Failover {
         TlsConfig tls = overTcp ? Modes.config(settings.tlsMode(), settings.tls(), settings.credentials()) : null;
         tls = tls == null ? null : tls.offering(settings.offering());
         for (Host host : hosts) {
+            if (settings.isGone(host)) {
+                at.add(host.toString());
+                tried.add(new TurborelException(Broken.SQLCODE, Invalid.UNABLE_TO_CONNECT, GONE_PASSED));
+                continue;
+            }
             for (Reached reached : targets(host, settings.tls().serverName(), tls)) {
                 try {
                     return attempt(settings, host, reached.resolved().target());
                 } catch (TurborelException failure) {
                     if (HELD_REFUSED.equals(failure.getSQLState())) {
                         throw failure;
+                    }
+                    if (Failure.gone(failure.getSQLState())) {
+                        settings.gone(host);
                     }
                     at.add(reached.at());
                     tried.add(failure);
@@ -229,6 +245,7 @@ final class Failover {
         }
         Login login = new Login(settings.user(), proof(settings, host, reached.target()));
         Connection connection = Connect.over(reached.target(), reached.opened(), login, timeouts, offer(settings));
+        connection.told().whenGone(() -> settings.gone(host));
         try {
             ofRole(settings, connection);
         } catch (TurborelException left) {

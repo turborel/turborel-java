@@ -131,9 +131,11 @@ class EdgesTest {
         DatabaseMetaData md = connection().getMetaData();
         assertFalse(md.supportsTransactionIsolationLevel(java.sql.Connection.TRANSACTION_NONE));
         assertTrue(md.supportsTransactionIsolationLevel(java.sql.Connection.TRANSACTION_SERIALIZABLE));
-        assertFalse(md.supportsResultSetType(ResultSet.TYPE_SCROLL_INSENSITIVE));
+        assertTrue(md.supportsResultSetType(ResultSet.TYPE_SCROLL_INSENSITIVE));
+        assertFalse(md.supportsResultSetType(ResultSet.TYPE_SCROLL_SENSITIVE));
         assertTrue(md.supportsResultSetType(ResultSet.TYPE_FORWARD_ONLY));
-        assertFalse(md.supportsResultSetConcurrency(ResultSet.TYPE_SCROLL_INSENSITIVE, ResultSet.CONCUR_READ_ONLY));
+        assertTrue(md.supportsResultSetConcurrency(ResultSet.TYPE_SCROLL_INSENSITIVE, ResultSet.CONCUR_READ_ONLY));
+        assertFalse(md.supportsResultSetConcurrency(ResultSet.TYPE_SCROLL_SENSITIVE, ResultSet.CONCUR_READ_ONLY));
         assertFalse(md.supportsResultSetConcurrency(ResultSet.TYPE_FORWARD_ONLY, ResultSet.CONCUR_UPDATABLE));
         assertTrue(md.supportsResultSetConcurrency(ResultSet.TYPE_FORWARD_ONLY, ResultSet.CONCUR_READ_ONLY));
         assertFalse(md.supportsResultSetHoldability(ResultSet.HOLD_CURSORS_OVER_COMMIT));

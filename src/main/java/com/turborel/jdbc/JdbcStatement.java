@@ -48,6 +48,7 @@ class JdbcStatement implements Statement {
     private int fetchSize;
     private int queryTimeout;
     private int maxFieldSize;
+    private boolean scrollable;
     private @Nullable SQLWarning warnings;
 
     JdbcStatement(JdbcConnection connection) {
@@ -95,12 +96,24 @@ class JdbcStatement implements Statement {
         }
     }
 
+    /** Makes its result sets scroll-insensitive, as its result set type says. */
+    final <T extends JdbcStatement> T scrolling(boolean scroll, Class<T> as) {
+        scrollable = scroll;
+        return as.cast(this);
+    }
+
+    /** Whether its result sets are scrollable. */
+    final boolean scrollable() {
+        return scrollable;
+    }
+
     /** Takes {@code outcome} as the statement's: a result set, or a count. */
     final boolean outcome(Outcome outcome) {
         if (outcome instanceof Outcome.Rows rows) {
-            result = new JdbcResultSet(this, connection, rows.columns(), Rows.of(rows.rows()))
-                    .limited(maxRows)
-                    .cut(maxFieldSize);
+            result = scrollable
+                    ? new ScrollResultSet(this, connection, rows.columns(), scroll(rows.rows()))
+                    : new JdbcResultSet(this, connection, rows.columns(), Rows.of(rows.rows())).limited(maxRows);
+            result.cut(maxFieldSize);
             return true;
         }
         Completed done = ((Outcome.Done) outcome).completed();
@@ -108,6 +121,23 @@ class JdbcStatement implements Statement {
         updateCount = rows == null ? 0 : rows;
         generated = done.fields().generated();
         return false;
+    }
+
+    /** A scroll of rows held, read a window at a time, at most the statement's most rows. */
+    private Scroll scroll(List<List<Value>> held) {
+        return new Scroll(Scroll.held(held), new Batch(List.of(), true), window(), maxRows);
+    }
+
+    /** The rows a scrollable cursor reads at a time: its fetch size, else {@link Scroll#WINDOW}. */
+    final int window() {
+        return fetchSize > 0 ? fetchSize : Scroll.WINDOW;
+    }
+
+    /** Takes a scrollable cursor's rows, its first window {@code first}, as the statement's result set. */
+    final boolean scrolled(com.turborel.jdbc.internal.session.Statement prepared, Batch first) {
+        Scroll scroll = new Scroll(Scroll.cursor(statements(), prepared), first, window(), maxRows);
+        result = new ScrollResultSet(this, connection, prepared.columns(), scroll).cut(maxFieldSize);
+        return true;
     }
 
     /** Takes a cursor's rows as the statement's result set. */
@@ -126,7 +156,7 @@ class JdbcStatement implements Statement {
     private boolean run(String sql) throws SQLException {
         String sent = sql(sql);
         return running(() -> {
-            if (fetchSize <= 0) {
+            if (fetchSize <= 0 || scrollable) {
                 return outcome(statements().query(sent));
             }
             com.turborel.jdbc.internal.session.Statement prepared = statements().prepare(sent);
@@ -275,6 +305,7 @@ class JdbcStatement implements Statement {
     }
 
     /** Notes a result set of the statement closed: the statement closed too, under closeOnCompletion. */
+    @SuppressWarnings("ReferenceEquality") // the one result set it holds, which no equals overrides
     void resultClosed(JdbcResultSet closedSet) throws SQLException {
         if (result == closedSet) {
             result = null;
@@ -521,7 +552,7 @@ class JdbcStatement implements Statement {
     @Override
     public int getResultSetType() throws SQLException {
         open();
-        return ResultSet.TYPE_FORWARD_ONLY;
+        return scrollable ? ResultSet.TYPE_SCROLL_INSENSITIVE : ResultSet.TYPE_FORWARD_ONLY;
     }
 
     @Override

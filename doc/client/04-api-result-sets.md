@@ -20,10 +20,37 @@ Each is JDBC 4.3's interface.
 
 ## DESCRIPTION
 
-**Moving.** A result set is forward-only and read-only: `next` moves to
-each row in turn, and `isBeforeFirst`, `isFirst` and `isAfterLast` say
-where it is. Any other move is refused, as is `isLast`, which a result
-set read by a cursor cannot know, and updating a row. A column is read
+**Moving.** A result set is forward-only and read-only unless its
+statement was made `TYPE_SCROLL_INSENSITIVE`: `next` moves to each row
+in turn, and `isBeforeFirst`, `isFirst` and `isAfterLast` say where it
+is. Any other move is refused, as is `isLast`, which a result set read
+by a cursor cannot know, and updating a row.
+
+**Scrolling.** A `TYPE_SCROLL_INSENSITIVE`, `CONCUR_READ_ONLY` result
+set also moves by `previous`, `first`, `last`, `absolute` (from the
+last if negative), `relative`, `beforeFirst` and `afterLast`, and
+`isLast` and `getRow` say where it is. A move off either end leaves it
+on no row, before the first or after the last, and a move back finds
+the row at that end. A PreparedStatement's query, granted `scroll`,
+opens a scrollable cursor the server moves, read a window of the fetch
+size, else 100 rows, at a time; its rows are counted, by moving to
+places, only when a move from the end needs it. A Statement's query,
+or one of a server not granting `scroll`, is read whole and scrolled
+in memory (RULES.md D20). A scroll-sensitive or updatable result set
+is refused.
+
+```java
+PreparedStatement prep = conn.prepareStatement(
+        "SELECT N FROM T WHERE N > ? ORDER BY N",
+        ResultSet.TYPE_SCROLL_INSENSITIVE, ResultSet.CONCUR_READ_ONLY);
+prep.setInt(1, 0);
+try (ResultSet rs = prep.executeQuery()) {
+    rs.last();       // the last row, rs.getRow() its place
+    rs.absolute(-10); // the tenth from the last
+    rs.relative(-40); // forty back
+    rs.previous();
+}
+``` A column is read
 by its number, from 1, or by its label, without regard to case.
 Closing the result set, its statement, or its connection closes it; a
 cursor's close is sent as the result set closes.

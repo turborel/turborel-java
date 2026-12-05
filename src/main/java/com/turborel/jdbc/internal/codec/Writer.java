@@ -229,6 +229,16 @@ public final class Writer {
         return Arrays.copyOf(buffer, size);
     }
 
+    /** The bytes written so far. */
+    int size() {
+        return size;
+    }
+
+    /** The byte written at {@code at}, as a {@code u8}. */
+    int u8At(int at) {
+        return buffer[at] & U8_MAX;
+    }
+
     /**
      * The UTF-8 of a string, refused if it is not Unicode, never replaced.
      *

@@ -35,9 +35,10 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * A forward-only, read-only result set ([DESIGN] D2): of rows held, or of a cursor read a batch at
- * a time, each value read as the getter asks ({@link FromValue}, {@link ReadObject}).
+ * a time, each value read as the getter asks ({@link FromValue}, {@link ReadObject}); a scrollable
+ * one is a {@link ScrollResultSet}.
  */
-final class JdbcResultSet extends ResultSetByName {
+class JdbcResultSet extends ResultSetByName {
     private final @Nullable JdbcStatement statement;
     private final JdbcConnection connection;
     private final List<Column> columns;
@@ -110,7 +111,12 @@ final class JdbcResultSet extends ResultSetByName {
         return this;
     }
 
-    private void open() throws SQLException {
+    /** Sets the row it is on, as a scrollable result set moves. */
+    final void current(@Nullable List<Value> on) {
+        row = on;
+    }
+
+    final void open() throws SQLException {
         if (closed) {
             throw Errors.misuse("the result set is closed");
         }

@@ -31,7 +31,24 @@ public final class ValueCodec {
     public static void writeRow(Writer w, List<Value> values) throws TurborelException {
         w.bits32(values.size());
         for (Value each : values) {
+            int at = w.size();
             each.encode(w);
+            sendable(w.u8At(at));
+        }
+    }
+
+    /**
+     * Refuses a value of tag 18 or 19, the large object types' tags, which no value has: a large
+     * object's value is tag 20 or 21, and the server fails the connection of either
+     * ([PROTOCOL Values]; Turborel's RULES.md D3531).
+     *
+     * @param tag the value's tag
+     * @throws TurborelException SQLCODE -910, SQLSTATE TB910, of tag 18 or 19, before it is sent
+     */
+    static void sendable(int tag) throws TurborelException {
+        if (tag == Tags.CLOB || tag == Tags.BLOB) {
+            throw Failures.misuse(Cite.VALUES + " no value has tag " + tag + ", a large object type's: its value is"
+                    + " tag 20 or 21");
         }
     }
 

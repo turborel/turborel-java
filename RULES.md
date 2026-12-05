@@ -62,6 +62,7 @@ Each is told in full in [§7](#7-the-decisions).
 | D17 | A certificate and key held in memory are `TurborelCredentials`, which a `TurborelDataSource` presents |
 | D18 | The key exchange groups are chosen where the JDK can, from JDK 20; before it, only the default list is taken |
 | D19 | TLS verifies by default, `verify-full`, SCRAM bound by default over TLS that verifies, and a refusal says what to do |
+| D20 | A scroll-insensitive PreparedStatement's query scrolls a cursor on the server, granted `scroll`, read a window of the fetch size, else 100 rows, at a time; a Statement's, or one where `scroll` is not granted, is held whole and scrolled in memory |
 
 ---
 
@@ -424,7 +425,7 @@ a test cites by its Javadoc comment, beginning `Verifies:`.
 
 The protocol's sample frames, `doc/client/05-protocol-frames.tsv`, are
 copied into the tests' resources at a commit of Turborel's main, at
-41a79d2e now, beside the code that reads them
+0b9659c8 now, beside the code that reads them
 (`src/test/resources/com/turborel/jdbc/internal/codec`). Copying them,
 rather than reading main's file as the tests run, keeps each run's
 outcome the commit's own; a change of the file comes in a commit that
@@ -683,6 +684,36 @@ not verify, trust its authority or choose a weaker mode; a server that
 offers no TLS, offer it or connect over plain TCP knowingly. The
 low-level `Scram` mechanism a program makes itself still binds as
 `PREFER` unless told, as turborel-client's does.
+
+#### D20. A scroll-insensitive PreparedStatement's query scrolls a cursor on the server, granted `scroll`; any other is scrolled in memory
+
+JDBC's `TYPE_SCROLL_INSENSITIVE` result set moves anywhere among its
+rows. A PreparedStatement's query, of a server granting `scroll`, opens
+its cursor scrollable (Execute's tag 23) and each move sends a Fetch of
+ABSOLUTE to the place the move goes, reading a window of the fetch
+size, else 100 rows, so a scroll forward reads a window, not a row, at
+a time and a large result is never held whole. The rows are counted,
+by moving to places doubling then halving, only when a move from the
+end needs it (`last`, `isLast`, `afterLast` then `previous`, or a
+negative `absolute`). A Statement's query, run whole by a Query, or a
+query of a server not granting `scroll`, is read whole and scrolled in
+memory, as turborel-client's falls back. A scroll-sensitive or
+updatable result set stays refused: the server's cursors are read-only
+and insensitive.
+
+#### D21. A server that answers it is gone, TBS01 or TBR04, is passed by every connection of the same settings after
+
+TBS01, a database whose store a newer opener took, and TBR04, a member
+removed from its replica group, each say the server serves nothing,
+reads included, until it is stopped. The connection is lost as a
+connection exception loses it, and the host is noted on its `Settings`,
+so each connection those settings make after, a pool's next among them,
+passes it for the next host and sends it nothing on the driver's own.
+The note lives as long as the `Settings`: new settings, or a new pool,
+try the host again, once an operator has stopped and moved the
+database. With every host passed, connecting fails with 08001, saying
+why. turborel-client has no such note; the drivers keep it so a pool
+never returns to a server gone.
 
 ---
 

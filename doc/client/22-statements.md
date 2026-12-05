@@ -4,7 +4,7 @@
 
 ## NAME
 
-`Statements`, `Statement`, `Column`, `Declared`, `Called`, `Outcome`, `Batch`,
+`Statements`, `Statement`, `Column`, `Declared`, `Called`, `Outcome`, `Batch`, `Orientation`,
 `Sink`, `Streamed`, `Told`, and of `Controls` `queryMany` and `setQueryAttributes`: the
 low-level client's statements, as turborel-client gives them
 
@@ -22,6 +22,10 @@ public final class Statements {                     // Connection.statements()
     public Batch openCursor(Cursor cursor, List<Value> values, long rows) throws TurborelException;
     public Batch fetch(Statement statement, long rows) throws TurborelException;
     public Batch fetch(Cursor cursor, long rows) throws TurborelException;
+    public Batch openScrollable(Statement statement, List<Value> values, long rows) throws TurborelException;
+    public Batch openScrollable(Cursor cursor, List<Value> values, long rows) throws TurborelException;
+    public Batch fetch(Statement statement, long rows, Orientation orientation) throws TurborelException;
+    public Batch fetch(Cursor cursor, long rows, Orientation orientation) throws TurborelException;
     public void closeCursor(Statement statement) throws TurborelException;
     public void closeCursor(Cursor cursor) throws TurborelException;
     public Statement describe(Statement statement) throws TurborelException;
@@ -37,6 +41,11 @@ public record Column(@Nullable String name, DataType type, boolean notNull, @Nul
     public String typeWritten();
 }
 public record Declared(String name, String written) {}
+public record Orientation(Kind kind, long offset) {     // PRIOR, FIRST, LAST, ABSOLUTE, RELATIVE
+    public static final Orientation PRIOR, FIRST, LAST;
+    public static Orientation absolute(long j);
+    public static Orientation relative(long j);
+}
 public record Called(TypeName procedure, List<Mark> marks) {
     public record Mark(ParameterMode mode, long ordinal, Parameter parameter) {}
 }
@@ -111,6 +120,22 @@ each a `Cursor` of a number of the program's; 0 is the one a statement
 has without it. Under autocommit, granted `fetch-ends`, a cursor's
 transaction ends as it does.
 
+**Scrollable cursors** *(extension)*. Granted `scroll`, `openScrollable`
+opens a query's cursor scrollable: read-only, its first rows taken as
+`openCursor` takes them, and open past its last row until `closeCursor`
+or the transaction's end, which under autocommit with `fetch-ends`
+comes at its close alone. `fetch` of an `Orientation` moves it first,
+`PRIOR`, `FIRST`, `LAST`, `absolute(j)` or `relative(j)`, `j` negative
+counting from the last or back, and takes at most `rows` rows from the
+row moved to; `fetch` without one moves to the next. A move before the
+first row or after the last takes none and leaves the cursor there,
+open, and the `Batch` says whether the last move found a row. A failed
+fetch leaves the cursor where it was; an `Orientation` of a cursor not
+opened scrollable fails with SQLSTATE 42000, the cursor left open.
+Without `scroll`, both are refused before anything is sent. JDBC's
+`TYPE_SCROLL_INSENSITIVE` result sets scroll this way
+([ResultSet and Metadata](04-api-result-sets.md)).
+
 **Declared types.** A column's `type` is what its values' tag says, so
 SMALLINT, INTEGER, BIGINT, DECIMAL and NUMERIC are all an exact number
 of a precision and scale. Granted `declared-types`, which connecting
@@ -153,8 +178,9 @@ last statement completed with.
 | 100 | 02000 | Not a failure: a query that returned no row completes so |
 | | 07001 | `execute`: values not one for each parameter |
 | | 24000 | A cursor already open opened, one not open fetched or closed, or a statement of an open cursor replaced or deallocated |
+| | 42000 | An `Orientation` of a cursor not opened scrollable, the cursor left open |
 | | 26000 | A statement deallocated, or forgotten by a reset |
-| -919 | 08006 | A numbered cursor, describe, several statements or attributes not granted, refused before anything is sent, the connection kept; a reply out of its statement's order, which loses the connection |
+| -919 | 08006 | A numbered cursor, describe, a scrollable cursor, several statements or attributes not granted, refused before anything is sent, the connection kept; a reply out of its statement's order, which loses the connection |
 | -919 | 08006 | Attributes past their bounds, refused before anything is sent, the connection kept |
 
 ## EXAMPLES
@@ -194,6 +220,23 @@ while (batch.more()) {
 ```
 Batch[rows=[[Text[text=Ada]]], more=true]
 Batch[rows=[[Text[text=Grace]]], more=false]
+```
+
+A scrollable cursor, moved *(extension)*:
+
+```java
+Statement names = statements.prepare("SELECT NAME FROM STAFF ORDER BY ID");
+statements.openScrollable(names, List.of(), 0);
+System.out.println(statements.fetch(names, 1, Orientation.LAST));
+System.out.println(statements.fetch(names, 1, Orientation.PRIOR));
+System.out.println(statements.fetch(names, 1, Orientation.relative(5)));
+statements.closeCursor(names);
+```
+
+```
+Batch[rows=[[Text[text=Grace]]], more=true]
+Batch[rows=[[Text[text=Ada]]], more=true]
+Batch[rows=[], more=false]
 ```
 
 The User's Guide's chapters [Running Queries](../user/03-queries.md)

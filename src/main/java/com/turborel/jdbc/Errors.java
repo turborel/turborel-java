@@ -69,8 +69,9 @@ final class Errors {
      * 42 (and the older 2A and 37), a {@link SQLSyntaxErrorException}; a connection the server
      * rejected for now, 08004, or while its database is opened again, 08T02, which connecting
      * again may make, a {@link
-     * java.sql.SQLTransientConnectionException}; any other connection exception, class 08, a {@link
-     * java.sql.SQLNonTransientConnectionException}: each of its SQLSTATE, vendor code and message,
+     * java.sql.SQLTransientConnectionException}; any other connection exception, class 08, or a
+     * server gone, TBS01 or TBR04, a {@link java.sql.SQLNonTransientConnectionException}; a
+     * transaction rolled back, class 40, a {@link java.sql.SQLTransactionRollbackException}: each of its SQLSTATE, vendor code and message,
      * its cause the failure itself, which carries all of it (RULES.md D9); another as it is.
      *
      * @param failure the failure
@@ -84,10 +85,13 @@ final class Errors {
         String of = state.substring(0, Math.min(CLASS_LENGTH, state.length()));
         if (SYNTAX_CLASSES.contains(of)) {
             return new SQLSyntaxErrorException(failure.getMessage(), state, failure.getErrorCode(), failure);
+        } else if (com.turborel.jdbc.internal.codec.Failure.rolledBack(state)) {
+            return new java.sql.SQLTransactionRollbackException(
+                    failure.getMessage(), state, failure.getErrorCode(), failure);
         } else if (state.equals(REJECTED) || state.equals(REOPENING)) {
             return new java.sql.SQLTransientConnectionException(
                     failure.getMessage(), state, failure.getErrorCode(), failure);
-        } else if (of.equals(CONNECTION_CLASS)) {
+        } else if (of.equals(CONNECTION_CLASS) || com.turborel.jdbc.internal.codec.Failure.gone(state)) {
             return new java.sql.SQLNonTransientConnectionException(
                     failure.getMessage(), state, failure.getErrorCode(), failure);
         }

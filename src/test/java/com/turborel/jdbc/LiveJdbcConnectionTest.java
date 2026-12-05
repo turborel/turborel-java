@@ -199,15 +199,15 @@ class LiveJdbcConnectionTest {
     }
 
     /**
-     * Verifies: [DESIGN] D2 statements of another type or concurrency than forward-only, read-only
-     * are refused, a Struct too; the objects a connection makes are made; abort closes it.
+     * Verifies: [DESIGN] D2 statements of another type or concurrency than forward-only or
+     * scroll-insensitive, read-only, are refused, a Struct too; the objects a connection makes are made; abort closes it.
      */
     @Test
     void statementsObjectsAndAbort() throws SQLException, IOException {
         try (Connection c = LiveJdbc.connect()) {
             int forward = ResultSet.TYPE_FORWARD_ONLY;
             int readOnly = ResultSet.CONCUR_READ_ONLY;
-            int scroll = ResultSet.TYPE_SCROLL_INSENSITIVE;
+            int scroll = ResultSet.TYPE_SCROLL_SENSITIVE;
             int hold = ResultSet.CLOSE_CURSORS_AT_COMMIT;
             c.createStatement(forward, readOnly).close();
             c.createStatement(forward, readOnly, hold).close();

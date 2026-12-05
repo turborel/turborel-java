@@ -114,10 +114,14 @@ final class JdbcConnection implements TurborelConnection {
         }
     }
 
-    private static void plain(int resultSetType, int resultSetConcurrency) throws SQLException {
-        if (resultSetType != ResultSet.TYPE_FORWARD_ONLY || resultSetConcurrency != ResultSet.CONCUR_READ_ONLY) {
-            throw Errors.unsupported("a result set not forward-only and read-only");
+    /** Whether a result set of the type and concurrency given scrolls: refused if not read-only, or sensitive. */
+    private static boolean plain(int resultSetType, int resultSetConcurrency) throws SQLException {
+        boolean scroll = resultSetType == ResultSet.TYPE_SCROLL_INSENSITIVE;
+        if (!(scroll || resultSetType == ResultSet.TYPE_FORWARD_ONLY)
+                || resultSetConcurrency != ResultSet.CONCUR_READ_ONLY) {
+            throw Errors.unsupported("a result set not forward-only or scroll-insensitive, and read-only");
         }
+        return scroll;
     }
 
     @Override
@@ -128,15 +132,15 @@ final class JdbcConnection implements TurborelConnection {
 
     @Override
     public Statement createStatement(int resultSetType, int resultSetConcurrency) throws SQLException {
-        plain(resultSetType, resultSetConcurrency);
-        return createStatement();
+        boolean scroll = plain(resultSetType, resultSetConcurrency);
+        return ((JdbcStatement) createStatement()).scrolling(scroll, JdbcStatement.class);
     }
 
     @Override
     public Statement createStatement(int resultSetType, int resultSetConcurrency, int resultSetHoldability)
             throws SQLException {
-        plain(resultSetType, resultSetConcurrency);
-        return createStatement();
+        boolean scroll = plain(resultSetType, resultSetConcurrency);
+        return ((JdbcStatement) createStatement()).scrolling(scroll, JdbcStatement.class);
     }
 
     @Override
@@ -148,15 +152,15 @@ final class JdbcConnection implements TurborelConnection {
     @Override
     public PreparedStatement prepareStatement(String sql, int resultSetType, int resultSetConcurrency)
             throws SQLException {
-        plain(resultSetType, resultSetConcurrency);
-        return prepareStatement(sql);
+        boolean scroll = plain(resultSetType, resultSetConcurrency);
+        return ((JdbcPreparedStatement) prepareStatement(sql)).scrolling(scroll, JdbcPreparedStatement.class);
     }
 
     @Override
     public PreparedStatement prepareStatement(
             String sql, int resultSetType, int resultSetConcurrency, int resultSetHoldability) throws SQLException {
-        plain(resultSetType, resultSetConcurrency);
-        return prepareStatement(sql);
+        boolean scroll = plain(resultSetType, resultSetConcurrency);
+        return ((JdbcPreparedStatement) prepareStatement(sql)).scrolling(scroll, JdbcPreparedStatement.class);
     }
 
     @Override
@@ -182,15 +186,15 @@ final class JdbcConnection implements TurborelConnection {
 
     @Override
     public CallableStatement prepareCall(String sql, int resultSetType, int resultSetConcurrency) throws SQLException {
-        plain(resultSetType, resultSetConcurrency);
-        return prepareCall(sql);
+        boolean scroll = plain(resultSetType, resultSetConcurrency);
+        return ((JdbcCallableStatement) prepareCall(sql)).scrolling(scroll, JdbcCallableStatement.class);
     }
 
     @Override
     public CallableStatement prepareCall(
             String sql, int resultSetType, int resultSetConcurrency, int resultSetHoldability) throws SQLException {
-        plain(resultSetType, resultSetConcurrency);
-        return prepareCall(sql);
+        boolean scroll = plain(resultSetType, resultSetConcurrency);
+        return ((JdbcCallableStatement) prepareCall(sql)).scrolling(scroll, JdbcCallableStatement.class);
     }
 
     @Override

@@ -1,0 +1,66 @@
+package com.turborel.jdbc;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.turborel.jdbc.internal.session.Scripted;
+import java.sql.SQLException;
+import java.sql.SQLNonTransientConnectionException;
+import java.sql.SQLTransactionRollbackException;
+import java.sql.Statement;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/** The JDBC class of a statement's failure, and what it leaves ([PROTOCOL Errors and notices]). */
+class JdbcErrorStatesTest {
+    /** The failure of an UPDATE the server answers {@code sqlstate}, and the connection after it. */
+    private record Failed(SQLException failure, JdbcConnection connection) {}
+
+    private static Failed failed(int sqlcode, String sqlstate, boolean active) throws SQLException {
+        JdbcConnection c = new JdbcConnection(
+                Scripted.after(List.of(), Scripted.error(sqlcode, sqlstate, active), Scripted.complete(false)),
+                "jdbc:turborel://scripted");
+        SQLException failure;
+        try (Statement s = c.createStatement()) {
+            failure = assertThrows(SQLException.class, () -> s.executeUpdate("UPDATE T SET N = 1"));
+        }
+        assertEquals(sqlstate, failure.getSQLState(), "given whole");
+        assertEquals(sqlcode, failure.getErrorCode());
+        return new Failed(failure, c);
+    }
+
+    /**
+     * Verifies: [PROTOCOL Errors and notices] class 40, 40000, 40001 and 40002, is raised as JDBC's
+     * {@link SQLTransactionRollbackException}, the connection kept; TBS01 and TBR04 as a {@link
+     * SQLNonTransientConnectionException}, the connection closed; TB911, TB918, TB910, TB912,
+     * TB914, TB915, TB916 and class 25 never as a connection exception, the connection kept.
+     */
+    @Test
+    void eachStateIsItsJdbcClass() throws SQLException {
+        for (String state : List.of("40000", "40001", "40002")) {
+            Failed f = failed(-911, state, true);
+            assertInstanceOf(SQLTransactionRollbackException.class, f.failure(), state);
+            assertFalse(f.connection().isClosed());
+        }
+        for (String state : List.of("TBS01", "TBR04")) {
+            Failed f = failed(-917, state, false);
+            assertInstanceOf(SQLNonTransientConnectionException.class, f.failure(), state);
+            assertTrue(f.connection().isClosed(), state + ": the server gone");
+            assertFalse(f.connection().isValid(0));
+        }
+        for (String state :
+                List.of("TB911", "TB918", "TB910", "TB912", "TB914", "TB915", "TB916", "25000", "25001", "25006")) {
+            Failed f = failed(-910, state, false);
+            assertFalse(f.failure() instanceof java.sql.SQLRecoverableException, state);
+            assertFalse(f.failure() instanceof SQLNonTransientConnectionException, state);
+            assertFalse(f.failure() instanceof java.sql.SQLTransientConnectionException, state);
+            assertFalse(f.connection().isClosed(), state + ": the connection kept");
+            try (Statement s = f.connection().createStatement()) {
+                s.execute("VALUES 1");
+            }
+        }
+    }
+}

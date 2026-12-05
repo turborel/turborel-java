@@ -90,4 +90,37 @@ class AgentTest {
         assertEquals("08004", rejected.getSQLState());
         assertEquals(-919, rejected.getErrorCode());
     }
+
+    /**
+     * Verifies: [CLIENT The SQL-agent] CONNECT of a connection name in use is refused with SQLSTATE
+     * 08002, and SET CONNECTION or DISCONNECT of a name not open with 08003, each the program's
+     * other connections kept, the current one still current and none lost.
+     */
+    @Test
+    void aNameInUseOrNotOpenIsRefusedTheOthersKept() throws TurborelException {
+        Agent agent = new Agent(this::scripted);
+        agent.query("CONNECT TO 'a' AS 'a'");
+        agent.query("CONNECT TO 'b' AS 'b'");
+        Connection a = assertConnection(agent, "a");
+        Connection b = assertConnection(agent, "b");
+        for (String refused : List.of("CONNECT TO 'x' AS 'a'", "CONNECT TO 'x' AS 'B'")) {
+            TurborelException inUse = assertThrows(TurborelException.class, () -> agent.query(refused));
+            assertEquals("08002", inUse.getSQLState(), refused);
+        }
+        for (String refused : List.of("SET CONNECTION 'c'", "DISCONNECT 'c'")) {
+            TurborelException none = assertThrows(TurborelException.class, () -> agent.query(refused));
+            assertEquals("08003", none.getSQLState(), refused);
+        }
+        assertEquals("B", agent.currentName());
+        assertTrue(!a.isLost() && !b.isLost(), "the other connections kept");
+        agent.query("SET CONNECTION 'a'");
+        assertTrue(agent.current() == a);
+        agent.terminate();
+    }
+
+    /** {@code name}'s connection, made current to reach it. */
+    private static Connection assertConnection(Agent agent, String name) throws TurborelException {
+        agent.query("SET CONNECTION '" + name + "'");
+        return agent.current();
+    }
 }

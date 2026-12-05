@@ -62,6 +62,9 @@ public final class Capability {
     /** Hello's and ChangeUser's tag 22 name the role the session sets as it begins. */
     public static final String ROLE = "role";
 
+    /** Execute's tag 23 opens a query's cursor scrollable, and Fetch's tag 24 moves it *(extension)*. */
+    public static final String SCROLL = "scroll";
+
     /** Every capability of version 1, in the table's order. */
     public static final List<String> ALL = List.of(
             NOTICES,
@@ -87,7 +90,8 @@ public final class Capability {
             DEBUGGER,
             COLUMNS,
             DATABASE,
-            ROLE);
+            ROLE,
+            SCROLL);
 
     private Capability() {}
 }

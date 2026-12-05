@@ -44,6 +44,12 @@ public final class Tail {
     /** Tag 22, the role a session sets as it begins, of a Hello and a ChangeUser. */
     public static final int ROLE = 22;
 
+    /** Tag 23, a query's cursor opened scrollable, of an Execute: nothing after it. */
+    public static final int SCROLL = 23;
+
+    /** Tag 24, how a Fetch moves a scrollable cursor first. */
+    public static final int ORIENTATION = 24;
+
     /**
      * Writes a tail field of a name, its tag then the name, where one is given.
      *

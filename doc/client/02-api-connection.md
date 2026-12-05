@@ -77,8 +77,8 @@ lost is not valid. `setNetworkTimeout` sets how long each read waits,
 `createSQLXML` make objects held in memory to be set as parameters,
 and `createArrayOf` an array of the elements given
 ([ResultSet and Metadata](04-api-result-sets.md)). A `Struct`, a type
-map that maps a type, a result set that is not forward-only and
-read-only, and a cursor held over a commit are refused. `nativeSQL`
+map that maps a type, a result set that is scroll-sensitive or
+updatable, and a cursor held over a commit are refused. `nativeSQL`
 gives the SQL with JDBC's escapes translated
 ([Statement](03-api-statements.md)). Client info is kept by the
 connection, as given, and never sent.
@@ -92,7 +92,19 @@ closing it again does nothing. Should the ROLLBACK fail, the transaction
 still open, it sends no Terminate but closes the stream, and the server
 rolls the transaction back. `abort` closes the stream at once, sending
 nothing, and the server rolls back the transaction open. A connection the server or the stream lost is
-closed too; a call that uses it then fails.
+closed too; a call that uses it then fails. So is one whose server
+answered that it is gone, SQLSTATE TBS01 (a database whose store a newer
+opener took) or TBR04 (a member removed from its replica group): the
+driver sends it nothing more and, of several hosts, the next connection
+of the same settings passes that server for the next host
+([Settings](26-settings.md), RULES.md D21).
+
+**Named connections.** JDBC has no form for an SQL-agent's named
+connections, of which one is current: a `Connection` is one
+connection, and a statement such as CONNECT, SET CONNECTION or
+DISCONNECT is sent to the server as any other. The low-level `Agent`
+gives them, refusing a name in use (08002) and one not open (08003)
+([The SQL-agent](29-sql-agent.md)).
 
 ## ERRORS
 
@@ -100,8 +112,10 @@ closed too; a call that uses it then fails.
 |---|---|---|
 | -910 | TB910 | A closed connection; `commit` or `rollback` under autocommit; a savepoint under autocommit, or another driver's; an isolation level JDBC does not name; a negative timeout; `abort` of no executor |
 | -919 | 08006 | A connection lost, as a `SQLNonTransientConnectionException`, its cause the `TurborelException`; so too a session the server ended as it began another service of the database |
+| -917 | TBS01, TBR04 | The server gone: a database whose store a newer opener took, or a member removed from its replica group, as a `SQLNonTransientConnectionException`, the connection closed and never retried; with several hosts, the next connection passes that server |
+| -911 | 40000, 40001, 40002 | The transaction rolled back, as a `SQLTransactionRollbackException`; the connection kept, the transaction ended, never run again on the driver's own |
 | -922 | 08007 | `commit`: a commit in doubt, its outcome unknown, as a `SQLNonTransientConnectionException`; the driver never sends the COMMIT again nor replays the transaction, and the program decides |
-| -900 | 0A000 | A `Struct`, a type map that maps a type, a result set not forward-only and read-only, a cursor held over a commit |
+| -900 | 0A000 | A `Struct`, a type map that maps a type, a result set scroll-sensitive or updatable, a cursor held over a commit |
 | | the server's | A statement the connection sends for the program, such as COMMIT or SET SCHEMA; of class 42, a `SQLSyntaxErrorException`, its cause the `TurborelException` |
 
 ## EXAMPLES

@@ -86,11 +86,9 @@ class SampleFramesTest {
                         "VALUES QUERY_ATTRIBUTE('trace')", false, List.of(new Attribute("trace", "t1")), false));
         r.put("query-multi", new Request.Query("VALUES 1; VALUES 2", true, List.of(), true));
         r.put("prepare", new Request.Prepare(1, "SELECT K FROM T WHERE K > ?"));
-        r.put(
-                "execute",
-                new Request.Execute(
-                        1, List.of(Value.NULL, new Value.Text(""), new Value.Truth(true)), 2, false, List.of(), 0));
-        r.put("execute-cursor", new Request.Execute(1, List.of(), 0, true, List.of(new Attribute("a", "b")), 7));
+        List<Value> three = List.of(Value.NULL, new Value.Text(""), new Value.Truth(true));
+        r.put("execute", new Request.Execute(1, three, 2, false, List.of(), 0, false));
+        r.put("execute-cursor", new Request.Execute(1, List.of(), 0, true, List.of(new Attribute("a", "b")), 7, false));
         r.put("fetch", new Request.Fetch(1, 100, 0));
         r.put("fetch-cursor", new Request.Fetch(1, 0xFFFF_FFFFL, 7));
         r.put("close", new Request.Close(1, 0));
@@ -125,6 +123,9 @@ class SampleFramesTest {
                 "copy-columns",
                 new Request.CopyColumns(List.of(
                         List.of(new Value.Text("1"), new Value.Text("b")), List.of(Value.NULL, new Value.Text("")))));
+        r.put("execute-scroll", new Request.Execute(1, List.of(), 10, false, List.of(), 0, true));
+        r.put("fetch-prior", new Request.Fetch(1, 1, 0, Orientation.PRIOR));
+        r.put("fetch-absolute", new Request.Fetch(1, 1, 0, Orientation.absolute(-2)));
         r.put("copy-end", new Request.CopyEnd(false));
         r.put("copy-end-abandon", new Request.CopyEnd(true));
         debugs(r);
@@ -146,7 +147,7 @@ class SampleFramesTest {
     }
 
     /**
-     * Verifies: [PROTOCOL Sample frames] every line of the file, at 41a79d2e, is read as the page
+     * Verifies: [PROTOCOL Sample frames] every line of the file, at 0b9659c8, is read as the page
      * lays it out: five fields apart by one tab, a direction of client or server, a name unique
      * in the file, needs of - or capabilities the protocol names, the whole frame in upper-case
      * hexadecimal, its header's length its body's, and a meaning; every request and reply kind is
@@ -155,7 +156,7 @@ class SampleFramesTest {
     @Test
     void everyLineIsAsThePageLaysItOut() throws TurborelException {
         List<String[]> lines = SampleFrames.lines();
-        assertTrue(lines.size() >= 140, "173 frames at 41a79d2e");
+        assertTrue(lines.size() >= 140, "176 frames at 0b9659c8");
         Set<String> names = new HashSet<>();
         Set<String> kinds = new HashSet<>();
         for (String[] f : lines) {
