@@ -40,4 +40,16 @@ class AgainTest {
                 Again.pause(Duration.ofMillis(6), Duration.ofMillis(20)),
                 "or the round's, if longer");
     }
+
+    /**
+     * Verifies: [CLIENT Several servers] a round a clock measures as 0 waits {@link Again#FLOOR}, 1
+     * ms, not 0, and the waits after it double from there, so the rounds never spin.
+     */
+    @Test
+    void aRoundMeasuredAsZeroStillWaits() {
+        Duration first = Again.pause(Duration.ZERO, Duration.ZERO);
+        assertEquals(Duration.ofMillis(1), first);
+        assertEquals(Duration.ofMillis(2), Again.pause(first, Duration.ZERO));
+        assertEquals(Duration.ofMillis(4), Again.pause(Duration.ofMillis(2), Duration.ZERO));
+    }
 }

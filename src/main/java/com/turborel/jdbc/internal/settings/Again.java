@@ -15,6 +15,12 @@ import org.jspecify.annotations.Nullable;
  * keep, and no round is made again. As Turborel's {@code client/src/failover/again.rs}.
  */
 final class Again {
+    /**
+     * The shortest wait between rounds: a round a clock measures as 0, as a coarse one may, would
+     * keep every wait 0 by doubling it, and the rounds would spin.
+     */
+    static final Duration FLOOR = Duration.ofMillis(1);
+
     /** The SQLSTATE of a login refused while the database is opened again. */
     static final String REOPENING = "08T02";
 
@@ -32,7 +38,8 @@ final class Again {
 
     /**
      * The wait before the next round, after one that took {@code round} and the wait {@code
-     * before}.
+     * before}: the longer of twice {@code before} and {@code round}, and at least {@link #FLOOR}.
+     * The rounds are timed by {@code System.nanoTime}, a monotonic clock of fine resolution.
      *
      * @param before the wait before it
      * @param round how long the round took
@@ -40,7 +47,8 @@ final class Again {
      */
     static Duration pause(Duration before, Duration round) {
         Duration doubled = before.plus(before);
-        return doubled.compareTo(round) >= 0 ? doubled : round;
+        Duration longer = doubled.compareTo(round) >= 0 ? doubled : round;
+        return longer.compareTo(FLOOR) >= 0 ? longer : FLOOR;
     }
 
     /**
