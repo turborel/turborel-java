@@ -240,7 +240,8 @@ class LiveLobsTest {
      * completes its INSERT with the warning 01004, the value kept as cut; a query comparing a
      * column with a {@code ?} longer than it never cuts it, so matches nothing and warns nothing,
      * with ORDER BY or without; a {@code ?} string longer than the longest, 32767 characters, is
-     * refused with SQLSTATE 07006, one of 32767 taken ([CLIENT Running statements]).
+     * refused with SQLSTATE 07006, one of 32767 taken, and so of a VARBINARY {@code ?} of 32767
+     * and 32768 octets ([CLIENT Running statements]).
      */
     @Test
     void aValueCutWarns() throws TurborelException, IOException {
@@ -267,6 +268,23 @@ class LiveLobsTest {
                     TurborelException.class,
                     () -> statements.execute(compared, List.of(new Value.Text("x".repeat(32_768)))));
             assertEquals("07006", longest.getSQLState(), longest.getMessage());
+            statements.query("ROLLBACK");
+            statements.query("CREATE TABLE CUT_OCTETS (B VARBINARY(3))");
+            Statement octets = statements.prepare("SELECT B FROM CUT_OCTETS WHERE B = ?");
+            assertEquals(
+                    List.of(),
+                    rows(statements.execute(
+                            octets,
+                            List.of(new com.turborel.jdbc.internal.codec.OctetValue.Binary(
+                                    com.turborel.jdbc.internal.codec.Octets.of(new byte[32_767]))))),
+                    "32767 octets taken, never cut");
+            TurborelException longestOctets = assertThrows(
+                    TurborelException.class,
+                    () -> statements.execute(
+                            octets,
+                            List.of(new com.turborel.jdbc.internal.codec.OctetValue.Binary(
+                                    com.turborel.jdbc.internal.codec.Octets.of(new byte[32_768])))));
+            assertEquals("07006", longestOctets.getSQLState(), longestOctets.getMessage());
             statements.query("ROLLBACK");
         }
     }
