@@ -46,6 +46,7 @@ classes itself:
 | TB920 | SQLCODE -920: the statement was cancelled; the session goes on |
 | TBR01 | SQLCODE -920: a replica had not applied REPLICATION.READ_AFTER's position in time; the session goes on |
 | 08T01 | SQLCODE -919: the connection refused while the database is held REFUSED, never retried and no next host tried; the connection is lost |
+| 08007 | SQLCODE -922: a commit in doubt, its outcome unknown; given whole to the program, which decides, never retried nor replayed by the driver, nor retried by its pools; the connection is lost; through JDBC a `SQLNonTransientConnectionException`, not a transient one |
 | 08T02 | SQLCODE -919: a login refused while the database is opened again in place, as a replica's node starts, is deposed or takes over; it passes once the database is open, so a round of the hosts refused so is made again after a wait, within the connect timeout; through JDBC a `SQLTransientConnectionException` |
 | 0P000 | A role Hello or ChangeUser names that is none or not granted; the connection is lost |
 | 01T03 | A Notice before Ready, after Reset or after ChangeUser: the user's default role, granted no more, was passed over; kept as any Notice, a warning through JDBC |
