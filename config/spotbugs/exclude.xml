@@ -39,6 +39,7 @@
   <Match>
     <Or>
       <Class name="com.turborel.jdbc.internal.transport.TransportTest"/>
+      <Class name="com.turborel.jdbc.internal.transport.SignalsTest"/>
       <Class name="com.turborel.jdbc.testing.LiveServer"/>
       <Class name="com.turborel.jdbc.internal.settings.SettingsTest"/>
     </Or>

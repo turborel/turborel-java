@@ -28,6 +28,16 @@ interface Rows {
     void close() throws SQLException;
 
     /**
+     * Whether a cursor on the server is still open under these rows, to be closed as its
+     * transaction ends.
+     *
+     * @return whether one is
+     */
+    default boolean holdsCursor() {
+        return false;
+    }
+
+    /**
      * Rows held.
      *
      * @param rows the rows
@@ -90,6 +100,11 @@ interface Rows {
                 more = next.more();
             }
             return batch.hasNext() ? batch.next() : null;
+        }
+
+        @Override
+        public boolean holdsCursor() {
+            return open && more;
         }
 
         @Override

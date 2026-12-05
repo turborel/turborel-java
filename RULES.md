@@ -717,6 +717,20 @@ why. A server gone is known by the SQLSTATE alone, never by SQLCODE
 a write, whose server is well. turborel-client has no such note; the
 drivers keep it so a pool never returns to a server gone.
 
+#### D22. A result set of a server cursor is closed as its transaction ends, its cursor's Close sent
+
+JDBC's CLOSE_CURSORS_AT_COMMIT, the one holdability the driver takes,
+closes a result set at commit. The server keeps a cursor open past the
+COMMIT or ROLLBACK that ends its transaction, so its statement executed
+again fails with 24000, "the cursor is open", until a Close
+(turborel#119). So `commit`, `rollback` and `setAutoCommit(true)` close
+each result set a server cursor is open under, forward or scrollable,
+sending its Close before the transaction ends; a transaction ended
+otherwise, by COMMIT or ROLLBACK run as SQL or a rollback of class 40,
+closes them as the driver learns it, a Close the server answers 24000,
+its cursor ended already as a server without the defect does, being no
+failure. Rows read whole, of no cursor, stay readable.
+
 ---
 
 ## 8. References

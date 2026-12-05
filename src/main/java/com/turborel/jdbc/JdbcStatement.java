@@ -49,6 +49,7 @@ class JdbcStatement implements Statement {
     private int queryTimeout;
     private int maxFieldSize;
     private boolean scrollable;
+
     private @Nullable SQLWarning warnings;
 
     JdbcStatement(JdbcConnection connection) {
@@ -87,13 +88,21 @@ class JdbcStatement implements Statement {
         updateCount = NO_COUNT;
         ScheduledFuture<?> timeout = Timeouts.start(connection.session().canceller(), queryTimeout);
         try {
-            return run.run();
+            boolean ran = run.run();
+            connection.transactionChecked();
+            return ran;
         } catch (SQLException failure) {
+            connection.transactionCheckedAfter(failure);
             throw Errors.classed(failure);
         } finally {
             Timeouts.stop(timeout);
             warnings = Errors.warnings(connection.session().told().takeConditions());
         }
+    }
+
+    /** Closes its result set if a server cursor is open under it, as the transaction ends ({@link Holdability}). */
+    final void transactionEnded() throws SQLException {
+        Holdability.closeHeld(result);
     }
 
     /** Makes its result sets scroll-insensitive, as its result set type says. */

@@ -94,4 +94,61 @@ class JdbcScrollTest {
             assertEquals(ResultSet.TYPE_FORWARD_ONLY, forward.getResultSetType());
         }
     }
+
+    /** A Prepared of statement 0, no parameters, one INTEGER column N. */
+    private static byte[] prepared() throws TurborelException {
+        return Scripted.frame(
+                'P',
+                new Writer()
+                        .u32(0)
+                        .u32(0)
+                        .u32(1)
+                        .flag(true)
+                        .string("N")
+                        .u8(2)
+                        .u32(10)
+                        .u32(0)
+                        .flag(false));
+    }
+
+    private static byte[] row(int n) throws TurborelException {
+        return Scripted.frame(
+                'B',
+                new Writer().u32(1).u32(1).u8(2).i128(BigInteger.valueOf(n)).u32(0));
+    }
+
+    /**
+     * Verifies: [DESIGN] D22 a COMMIT another statement runs closes a result set of a server
+     * cursor, its Close sent; a server that ended the cursor with the transaction answers 24000,
+     * which is no failure, and the statement executes again (turborel#119).
+     */
+    @Test
+    void aCloseOfACursorTheServerEndedIsNoFailure() throws SQLException {
+        JdbcConnection c = new JdbcConnection(
+                Scripted.after(
+                        List.of(),
+                        prepared(),
+                        row(1),
+                        Scripted.frame('S', new Writer()),
+                        Scripted.complete(false),
+                        Scripted.error(-910, "24000", false),
+                        row(1),
+                        Scripted.frame('S', new Writer()),
+                        Scripted.complete(true),
+                        Scripted.complete(true)),
+                "jdbc:turborel://scripted");
+        c.setAutoCommit(false);
+        try (java.sql.PreparedStatement p = c.prepareStatement("SELECT N FROM T");
+                Statement s = c.createStatement()) {
+            p.setFetchSize(1);
+            ResultSet first = p.executeQuery();
+            assertTrue(first.next());
+            s.execute("COMMIT");
+            assertTrue(first.isClosed());
+            try (ResultSet again = p.executeQuery()) {
+                assertTrue(again.next());
+                assertEquals(1, again.getInt(1));
+            }
+        }
+    }
 }

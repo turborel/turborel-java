@@ -118,7 +118,10 @@ the next, the last batch closing the cursor; `closeCursor` closes it
 early. Granted `cursors`, a statement has several cursors open at once,
 each a `Cursor` of a number of the program's; 0 is the one a statement
 has without it. Under autocommit, granted `fetch-ends`, a cursor's
-transaction ends as it does.
+transaction ends as it does. Close a cursor before the COMMIT or
+ROLLBACK that ends its transaction: the server keeps it open past it,
+and the statement's next `openCursor` fails with 24000 until a
+`closeCursor` (turborel#119). JDBC's result sets do this themselves.
 
 **Scrollable cursors** *(extension)*. Granted `scroll`, `openScrollable`
 opens a query's cursor scrollable: read-only, its first rows taken as

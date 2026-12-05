@@ -42,6 +42,15 @@ final class Scroll {
          * @throws SQLException a close's failure
          */
         void close() throws SQLException;
+
+        /**
+         * Whether the rows are a cursor on the server.
+         *
+         * @return whether they are
+         */
+        default boolean server() {
+            return false;
+        }
     }
 
     /** Where the result set is. */
@@ -60,6 +69,7 @@ final class Scroll {
     private long windowStart = 1;
     private List<List<Value>> rows = List.of();
     private long count = UNCOUNTED;
+    private boolean closed;
 
     /** The first place known to have no row: past the last. */
     private long beyond = Long.MAX_VALUE;
@@ -106,6 +116,11 @@ final class Scroll {
             @Override
             public void close() throws SQLException {
                 statements.closeCursor(statement);
+            }
+
+            @Override
+            public boolean server() {
+                return true;
             }
         };
     }
@@ -258,7 +273,13 @@ final class Scroll {
         return place == Place.ON && at == count();
     }
 
+    /** Whether a cursor on the server is still open under it. */
+    boolean holdsCursor() {
+        return source.server() && !closed;
+    }
+
     void close() throws SQLException {
+        closed = true;
         source.close();
     }
 }

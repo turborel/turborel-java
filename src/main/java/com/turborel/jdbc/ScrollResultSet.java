@@ -128,6 +128,11 @@ final class ScrollResultSet extends JdbcResultSet {
     }
 
     @Override
+    boolean holdsCursor() {
+        return !isClosed() && scroll.holdsCursor();
+    }
+
+    @Override
     public void close() throws SQLException {
         if (!isClosed()) {
             try {

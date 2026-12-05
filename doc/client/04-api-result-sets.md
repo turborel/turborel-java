@@ -53,7 +53,15 @@ try (ResultSet rs = prep.executeQuery()) {
 ``` A column is read
 by its number, from 1, or by its label, without regard to case.
 Closing the result set, its statement, or its connection closes it; a
-cursor's close is sent as the result set closes.
+cursor's close is sent as the result set closes. A result set read by a
+cursor on the server, forward or scrollable, is closed as its
+transaction ends too (`CLOSE_CURSORS_AT_COMMIT`), its cursor's close
+sent: by `commit`, `rollback` or `setAutoCommit(true)` before the
+transaction ends, and by a COMMIT or ROLLBACK run as SQL, or a rollback
+of class 40, as the driver learns of it. The server keeps such a cursor
+open past its transaction's end, so its statement executed again would
+otherwise be refused with 24000 (turborel#119; RULES.md D22). Rows read
+whole stay readable after a commit.
 
 **Types.** A column's JDBC type is its declared type's, where the
 server told it, granted `declared-types` (RULES.md D14): SMALLINT,

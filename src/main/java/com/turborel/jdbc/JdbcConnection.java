@@ -207,6 +207,7 @@ final class JdbcConnection implements TurborelConnection {
     public void setAutoCommit(boolean autoCommit) throws SQLException {
         open();
         if (autoCommit && !session.autocommit() && session.inTransaction()) {
+            Holdability.ended(statements);
             run("COMMIT");
         }
         session.setAutocommit(autoCommit);
@@ -224,6 +225,7 @@ final class JdbcConnection implements TurborelConnection {
         if (session.autocommit()) {
             throw Errors.misuse("commit under autocommit, where each statement commits itself");
         }
+        Holdability.ended(statements);
         run("COMMIT");
     }
 
@@ -233,6 +235,7 @@ final class JdbcConnection implements TurborelConnection {
         if (session.autocommit()) {
             throw Errors.misuse("rollback under autocommit, where each statement commits itself");
         }
+        Holdability.ended(statements);
         run("ROLLBACK");
     }
 
@@ -266,6 +269,16 @@ final class JdbcConnection implements TurborelConnection {
         } catch (TurborelException failed) {
             // The connection is dropped without Terminate, and the server rolls back.
         }
+    }
+
+    /** Closes the result sets of server cursors if a statement left no transaction active ({@link Holdability}). */
+    void transactionChecked() throws SQLException {
+        Holdability.checked(session, statements);
+    }
+
+    /** As {@link #transactionChecked()}, after a statement's {@code failure}, any failure of it suppressed. */
+    void transactionCheckedAfter(SQLException failure) {
+        Holdability.checkedAfter(session, statements, failure);
     }
 
     /** Marks the connection closed, and its statements and their result sets, sending nothing. */

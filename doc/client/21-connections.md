@@ -204,7 +204,10 @@ read passed over; else the JDK's own (RULES.md D13).
 
 **Timeouts.** `connect` bounds connecting, TLS and each step of the
 login; `read` each read or write after. A named pipe is bounded only as
-it is opened. `setReadTimeout` changes a connection's read timeout;
+it is opened. A wait of a TCP or Unix socket a signal interrupts
+(EINTR) is no failure of the connection: the JDK's socket and selector
+wait again for the time left of the bound, measured from a monotonic
+clock, never the whole bound again. `setReadTimeout` changes a connection's read timeout;
 `setMaxBody` the longest reply it takes, 16 MiB at most.
 
 **What the server tells.** `server` and `authorization` are as the
