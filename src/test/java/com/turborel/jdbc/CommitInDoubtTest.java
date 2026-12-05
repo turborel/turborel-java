@@ -48,7 +48,9 @@ class CommitInDoubtTest {
                 Scripted.after(List.of(), Scripted.complete(true), Scripted.error(-922, "08007"));
         JdbcConnection c = new JdbcConnection(session, "jdbc:turborel://scripted");
         c.setAutoCommit(false);
-        c.createStatement().executeUpdate("INSERT INTO T VALUES (1)");
+        try (java.sql.Statement s = c.createStatement()) {
+            s.executeUpdate("INSERT INTO T VALUES (1)");
+        }
         SQLException doubt = assertThrows(SQLException.class, c::commit);
         assertEquals("08007", doubt.getSQLState());
         assertEquals(-922, doubt.getErrorCode());
