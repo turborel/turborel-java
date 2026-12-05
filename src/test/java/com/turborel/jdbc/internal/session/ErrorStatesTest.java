@@ -92,6 +92,20 @@ class ErrorStatesTest {
     }
 
     /**
+     * Verifies: [PROTOCOL Errors and notices] a server gone is known by its SQLSTATE alone: 25000
+     * of SQLCODE -917, as a backup refuses a write, keeps the connection and the host, nothing
+     * noted gone.
+     */
+    @Test
+    void aBackupsRefusalOfAWriteIsNotAServerGone() throws TurborelException {
+        Connection c = failedThenKept(-917, "25000", false);
+        boolean[] told = {false};
+        c.told().whenGone(() -> told[0] = true);
+        c.statements().query("VALUES 1");
+        assertFalse(told[0], "not gone");
+    }
+
+    /**
      * Verifies: [PROTOCOL Errors and notices] TBS01 and TBR04, SQLCODE -917, a server gone: given
      * whole, the connection lost, the statement never retried and nothing sent on it again.
      */

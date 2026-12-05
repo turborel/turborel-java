@@ -172,6 +172,36 @@ class GoneHostTest {
     }
 
     /**
+     * Verifies: [CLIENT Several servers] a server gone is known by its SQLSTATE alone: a backup's
+     * refusal of a write, 25000 of SQLCODE -917, keeps the connection, and the next connection of
+     * the same settings goes to that host still.
+     */
+    @Test
+    void aBackupsRefusalLeavesTheHostUsable() throws IOException, TurborelException, InterruptedException {
+        try (ServerSocket first = new ServerSocket(0, 2, InetAddress.getLoopbackAddress());
+                ServerSocket second = new ServerSocket(0, 2, InetAddress.getLoopbackAddress())) {
+            Settings settings = settings("turborel://ann@127.0.0.1:" + first.getLocalPort() + ",127.0.0.1:"
+                    + second.getLocalPort() + "/?tls_mode=disable");
+            Thread backup = answersGone(first, "25000", true);
+            try (Connection c = settings.connect()) {
+                TurborelException refused = assertThrows(
+                        TurborelException.class, () -> c.statements().query("INSERT INTO T VALUES (1)"));
+                assertEquals("25000", refused.getSQLState());
+                assertEquals(GONE_SQLCODE, refused.getErrorCode());
+                assertFalse(c.isLost(), "the connection kept");
+            }
+            backup.join();
+            assertFalse(settings.isGone(settings.hosts().get(0)), "the host not noted gone");
+            Thread again = readyOnce(first);
+            try (Connection c = settings.connect()) {
+                assertEquals("ANN", c.authorization(), "the same host used again");
+            }
+            again.join();
+            assertFalse(reached(second), "the next host not needed");
+        }
+    }
+
+    /**
      * Verifies: [CLIENT Several servers] with every host gone, connecting fails with SQLSTATE
      * 08001, saying each was passed, and reaches none of them.
      */

@@ -712,8 +712,10 @@ passes it for the next host and sends it nothing on the driver's own.
 The note lives as long as the `Settings`: new settings, or a new pool,
 try the host again, once an operator has stopped and moved the
 database. With every host passed, connecting fails with 08001, saying
-why. turborel-client has no such note; the drivers keep it so a pool
-never returns to a server gone.
+why. A server gone is known by the SQLSTATE alone, never by SQLCODE
+-917, which every class 25 state shares, as a backup's 25000 refusal of
+a write, whose server is well. turborel-client has no such note; the
+drivers keep it so a pool never returns to a server gone.
 
 ---
 
