@@ -731,6 +731,20 @@ closes them as the driver learns it, a Close the server answers 24000,
 its cursor ended already as a server without the defect does, being no
 failure. Rows read whole, of no cursor, stay readable.
 
+#### D23. Class 28 of SQLCODE -919 ends the connection, but 28T02, after which the server keeps the session
+
+An Error of class 28 with SQLCODE -919 ends the connection: a login
+refused, and a session whose user is dropped, which the server ends
+with 28000. 28T02, of the same class and SQLCODE, a compute node's
+certificate bound to other ranges than the one a request or
+CLUSTER.RANGES names, is a statement's: the server keeps the session,
+so the driver keeps the connection, deciding by the SQLSTATE 28T02,
+gives the failure whole and never retries it, as a certificate does not
+change by itself. Through JDBC class 28 is a
+`SQLInvalidAuthorizationSpecException`. turborel-client drops the
+connection on 28T02 (turborel#120), and the protocol page does not yet
+say a dropped user's session ends with 28000 (turborel#121).
+
 ---
 
 ## 8. References

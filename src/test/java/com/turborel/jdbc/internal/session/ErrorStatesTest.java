@@ -76,6 +76,32 @@ class ErrorStatesTest {
     }
 
     /**
+     * Verifies: [PROTOCOL Errors and notices] 28T02 of a statement, SQLCODE -919, keeps the
+     * connection, as the server keeps the session, decided by the SQLSTATE 28T02: given whole,
+     * never retried; 28000 of SQLCODE -919 mid-session, the session's user dropped, loses it,
+     * nothing sent again; 53100 of a statement, a database waiting for room, keeps the connection,
+     * its passing to the next host being a login's alone.
+     */
+    @Test
+    void aStatements28T02KeepsTheConnectionAndADroppedUserLosesIt() throws TurborelException {
+        failedThenKept(-919, "28T02", false).statements().query("VALUES 1");
+        failedThenKept(-904, "53100", false).statements().query("VALUES 1");
+        Connection dropped = after(List.of(), error(-919, "28000", false), complete());
+        TurborelException refused =
+                assertThrows(TurborelException.class, () -> dropped.statements().query("VALUES 1"));
+        assertEquals("28000", refused.getSQLState());
+        assertTrue(dropped.isLost(), "the user dropped, the connection lost");
+        assertEquals(
+                0,
+                sentAfter(
+                        dropped,
+                        () -> assertThrows(
+                                TurborelException.class,
+                                () -> dropped.statements().query("VALUES 2"))),
+                "nothing sent again");
+    }
+
+    /**
      * Verifies: [PROTOCOL Errors and notices] class 25, 25000, 25001 and 25006: given as the server
      * sent it, the transaction's state as the Error's active flag says, the connection kept, never
      * retried.

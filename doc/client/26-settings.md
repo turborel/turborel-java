@@ -157,7 +157,10 @@ database is opened again in place, is made again after a wait: each
 wait twice the one before and at least as long as the round took, and
 at least 1 ms, the rounds timed by a clock of fine resolution, all
 within `connect_timeout` from the first round; with `connect_timeout=0`
-no round is made again. A server that answers SQLSTATE TBS01 or TBR04,
+no round is made again. A login refused with SQLSTATE 53100, the
+database waiting for room under its STORAGE.MAX_BYTES, is no such
+moment's wait: the next host is tried, and no later round tries that
+host again; one host alone gives the 53100 whole. A server that answers SQLSTATE TBS01 or TBR04,
 gone until it is stopped, as it is connected to or on a connection made
 before, is passed by every connection of the same `Settings` after, a
 pool's included, and sent nothing again; with every host so passed,

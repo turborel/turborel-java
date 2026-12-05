@@ -23,6 +23,9 @@ final class Errors {
     /** The SQLSTATE class of a connection exception. */
     private static final String CONNECTION_CLASS = "08";
 
+    /** The SQLSTATE class of invalid authorization. */
+    private static final String AUTHORIZATION_CLASS = "28";
+
     /** The SQLSTATE of a connection the server rejected for now: connect again, as during a reopen. */
     static final String REJECTED = "08004";
 
@@ -70,7 +73,9 @@ final class Errors {
      * rejected for now, 08004, or while its database is opened again, 08T02, which connecting
      * again may make, a {@link
      * java.sql.SQLTransientConnectionException}; any other connection exception, class 08, or a
-     * server gone, TBS01 or TBR04, a {@link java.sql.SQLNonTransientConnectionException}; a
+     * server gone, TBS01 or TBR04, a {@link java.sql.SQLNonTransientConnectionException}; invalid
+     * authorization, class 28, a {@link java.sql.SQLInvalidAuthorizationSpecException}, decided by
+     * the SQLSTATE alone; a
      * transaction rolled back, class 40, a {@link java.sql.SQLTransactionRollbackException}: each of its SQLSTATE, vendor code and message,
      * its cause the failure itself, which carries all of it (RULES.md D9); another as it is.
      *
@@ -85,6 +90,9 @@ final class Errors {
         String of = state.substring(0, Math.min(CLASS_LENGTH, state.length()));
         if (SYNTAX_CLASSES.contains(of)) {
             return new SQLSyntaxErrorException(failure.getMessage(), state, failure.getErrorCode(), failure);
+        } else if (of.equals(AUTHORIZATION_CLASS)) {
+            return new java.sql.SQLInvalidAuthorizationSpecException(
+                    failure.getMessage(), state, failure.getErrorCode(), failure);
         } else if (com.turborel.jdbc.internal.codec.Failure.rolledBack(state)) {
             return new java.sql.SQLTransactionRollbackException(
                     failure.getMessage(), state, failure.getErrorCode(), failure);

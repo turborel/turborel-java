@@ -257,12 +257,15 @@ more, `isLost` saying so.
 | -919 | 28000 | `Password`, or `Scram` not in the clear, over plain TCP, before connecting; the server refuses the user, the mechanism or the credentials, and closes |
 | -919 | 08004 | The server refuses the connection, as of a version it does not speak, a database it does not serve, or past its connections, before Hello |
 | -919 | 08T01 | The server refuses the connection while its database is held REFUSED, never retried |
+| | 53100 | The server refuses the login while the database waits for room under its STORAGE.MAX_BYTES; with several hosts the next is tried, and no later round of the same connecting tries that host again ([Settings](26-settings.md)); of a statement, the connection kept |
 | | 0P000 | A role the login or a change of user names, not granted; the connection closed |
 | -919 | 08001 | An identity held in memory of no certificate, of a key that cannot be read or is not the certificate's; an offering of a bad version or group list, or of groups the JDK cannot offer |
 | -919 | 08006 | The server cannot be reached; TLS's handshake fails; a wait runs out, the message saying the server did not answer in time; the server does not prove it knows the SCRAM verifier; a reply is longer than the connection takes; a file of certificates or a key cannot be read; the stream fails; `setReadTimeout` on a connection the program opened itself |
 | -920 | TB920 | The statement a `Canceller` cancelled |
 | -919 | 08006 | `ping`, `reset` or `changeUser` of a capability not granted, refused before anything is sent, the connection kept |
 | -919 | 28000 | `changeUser`: the server refuses the user or the credentials, and the connection fails |
+| -919 | 28000 | A statement of a session whose user was dropped: the server ends the session, and the connection is lost (turborel#121) |
+| -919 | 28T02 | A statement on a compute node whose certificate binds it to other ranges than the one asked: given whole, the connection kept, never retried (RULES.md D23, turborel#120) |
 | -913 | 40002 | `terminate`: the commit at the session's end fails, and the transaction is rolled back |
 
 ## EXAMPLES

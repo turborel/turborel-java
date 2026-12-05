@@ -344,8 +344,7 @@ class FailoverTest {
      * as one whose database is opened again, then answers the next with Ready, until it is closed;
      * {@code count} counts the connections it took.
      */
-    private static Thread reopening(
-            ServerSocket server, int refusals, java.util.concurrent.atomic.AtomicInteger count) {
+    static Thread reopening(ServerSocket server, int refusals, java.util.concurrent.atomic.AtomicInteger count) {
         Thread thread = new Thread(() -> {
             try {
                 while (true) {

@@ -22,7 +22,9 @@ import java.net.InetSocketAddress;
 import java.net.UnknownHostException;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import org.jspecify.annotations.Nullable;
 
@@ -36,7 +38,9 @@ import org.jspecify.annotations.Nullable;
  * (08T02), is made again after a wait ({@link Again}). No server kept, the failure says why each was not.
  * A host whose server answered that it is gone, TBS01 or TBR04, as it was connected to or later on
  * a connection it made, is passed by every connection of the same settings after, a pool's too,
- * never sent anything again on the driver's own (RULES.md D21). As Turborel's {@code
+ * never sent anything again on the driver's own (RULES.md D21). A host that refuses a login with
+ * 53100, its database waiting for room under STORAGE.MAX_BYTES, is passed for the next and not tried
+ * again in a later round of the same connecting, as that wait lasts until an operator acts. As Turborel's {@code
  * client/src/failover.rs}, which has no gone host.
  */
 final class Failover {
@@ -60,6 +64,13 @@ final class Failover {
 
     /** The nanoseconds of a millisecond. */
     private static final int NANOS_PER_MILLI = 1_000_000;
+
+    /**
+     * A login refused while the database waits for room under its STORAGE.MAX_BYTES: no moment's
+     * wait, so the host is passed in every later round of the same connecting (Turborel's RULES.md
+     * D3641).
+     */
+    private static final String FULL = "53100";
 
     /** Why a host is passed: its server answered that it is gone. */
     private static final String GONE_PASSED = "[CLIENT Several servers] passed: its server answered that it is gone"
@@ -104,11 +115,12 @@ final class Failover {
     static Connection connect(Settings settings) throws TurborelException {
         long began = System.nanoTime();
         Duration wait = Duration.ZERO;
+        Map<Host, TurborelException> full = new HashMap<>();
         while (true) {
             long round = System.nanoTime();
             List<String> at = new ArrayList<>();
             List<TurborelException> tried = new ArrayList<>();
-            Connection kept = round(settings, at, tried);
+            Connection kept = round(settings, full, at, tried);
             if (kept != null) {
                 return kept;
             }
@@ -132,7 +144,8 @@ final class Failover {
      * @throws TurborelException a refusal not to be retried, 08T01, at once; a failure of the
      *     settings' TLS
      */
-    private static @Nullable Connection round(Settings settings, List<String> at, List<TurborelException> tried)
+    private static @Nullable Connection round(
+            Settings settings, Map<Host, TurborelException> full, List<String> at, List<TurborelException> tried)
             throws TurborelException {
         List<Host> hosts = new ArrayList<>(settings.hosts());
         if (settings.loadBalance() == LoadBalance.RANDOM) {
@@ -147,6 +160,12 @@ final class Failover {
                 tried.add(new TurborelException(Broken.SQLCODE, Invalid.UNABLE_TO_CONNECT, GONE_PASSED));
                 continue;
             }
+            TurborelException waiting = full.get(host);
+            if (waiting != null) {
+                at.add(host.toString());
+                tried.add(waiting);
+                continue;
+            }
             for (Reached reached : targets(host, settings.tls().serverName(), tls)) {
                 try {
                     return attempt(settings, host, reached.resolved().target());
@@ -156,6 +175,9 @@ final class Failover {
                     }
                     if (Failure.gone(failure.getSQLState())) {
                         settings.gone(host);
+                    }
+                    if (FULL.equals(failure.getSQLState())) {
+                        full.put(host, failure);
                     }
                     at.add(reached.at());
                     tried.add(failure);

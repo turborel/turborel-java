@@ -241,13 +241,16 @@ class ReplyCodecTest {
     }
 
     /**
-     * Verifies: [PROTOCOL Errors and notices] a failure ends its connection if it is of SQLSTATE
-     * class 08 but 08003, or of class 28 and SQLCODE -919; a value damaged, TB916, ends none.
+     * Verifies: [PROTOCOL Errors and notices] a failure ends its connection if it is of class 08 but
+     * 08003, a server gone, TBS01 or TBR04, or of class 28 and SQLCODE -919, but 28T02, which keeps
+     * it; class 28 of another SQLCODE ends none, nor a value damaged, TB916.
      */
     @Test
     void whichFailuresEndTheConnection() {
         assertTrue(Broken.endsConnection(Broken.connection("x")));
         assertTrue(!Broken.endsConnection(new TurborelException(-919, "08003", "another")));
+        assertTrue(Broken.endsConnection(new TurborelException(-917, "TBS01", "gone")));
+        assertTrue(!Broken.endsConnection(new TurborelException(-919, "28T02", "another range")));
         assertTrue(Broken.endsConnection(new TurborelException(-919, "28000", "refused")));
         assertTrue(!Broken.endsConnection(new TurborelException(-551, "28000", "a statement's")));
         assertTrue(!Broken.endsConnection(Failures.corrupt("damaged")));
