@@ -43,16 +43,11 @@ public record Failure(
     private static final String AUTHORIZATION_CLASS = "28";
 
     /**
-     * A cluster node's certificate bound to other ranges than the one asked, of class 28 and SQLCODE
-     * -919, after which the server keeps the session.
-     */
-    private static final String OTHER_RANGES = "28T02";
-
-    /**
      * Whether the connection it came on is lost ([PROTOCOL Error 'E']): a connection exception,
      * SQLSTATE class 08 but 08003; a server gone, TBS01 or TBR04; or invalid authorization, class 28
-     * of SQLCODE -919, at login and when the session's user is dropped (28000), but 28T02, after
-     * which the server keeps the session (RULES.md D23; turborel#120, turborel#121).
+     * of SQLCODE -919, a refusal of credentials at login or of a session whose user was dropped
+     * (28000); a statement's class 28 has another SQLCODE, as 28T02's -104, and leaves it (RULES.md
+     * D23; Turborel's RULES.md D3720).
      *
      * @return whether it ends the connection
      */
@@ -71,7 +66,7 @@ public record Failure(
     static boolean endsConnection(int sqlcode, String sqlstate) {
         boolean refused = sqlcode == Broken.SQLCODE && sqlstate.startsWith(AUTHORIZATION_CLASS);
         boolean exception = sqlstate.startsWith(CONNECTION_CLASS) && !sqlstate.equals(NO_CONNECTION);
-        return exception || (refused && !sqlstate.equals(OTHER_RANGES)) || gone(sqlstate);
+        return exception || refused || gone(sqlstate);
     }
 
     /**

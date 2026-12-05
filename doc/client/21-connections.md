@@ -266,8 +266,8 @@ more, `isLost` saying so.
 | -920 | TB920 | The statement a `Canceller` cancelled |
 | -919 | 08006 | `ping`, `reset` or `changeUser` of a capability not granted, refused before anything is sent, the connection kept |
 | -919 | 28000 | `changeUser`: the server refuses the user or the credentials, and the connection fails, as any refusal of it does |
-| -919 | 28000 | A statement of a session whose user was dropped: the server ends the session, and the connection is lost (turborel#121) |
-| -919 | 28T02 | A statement on a compute node whose certificate binds it to other ranges than the one asked: given whole, the connection kept, never retried (RULES.md D23, turborel#120) |
+| -919 | 28000 | A statement of a session whose user was dropped: the server ends the session, and the connection is lost |
+| -104 | 28T02 | A statement on a compute node whose certificate binds it to other ranges than the one asked: given whole, the connection kept, never retried (RULES.md D23) |
 | -913 | 40002 | `terminate`: the commit at the session's end fails, and the transaction is rolled back |
 
 ## EXAMPLES

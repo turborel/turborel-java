@@ -35,7 +35,7 @@ class JdbcErrorStatesTest {
     /**
      * Verifies: [PROTOCOL Errors and notices] class 40, 40000, 40001 and 40002, is raised as JDBC's
      * {@link SQLTransactionRollbackException}, the connection kept; TBS01 and TBR04 as a {@link
-     * SQLNonTransientConnectionException}, the connection closed; 28T02 of SQLCODE -919 as a {@link
+     * SQLNonTransientConnectionException}, the connection closed; 28T02 of SQLCODE -104 as a {@link
      * java.sql.SQLInvalidAuthorizationSpecException}, the connection kept, and 28000 of -919, a user
      * dropped, as one too, the connection closed; TB911, TB918, TB910, TB912,
      * TB914, TB915, TB916 and class 25 never as a connection exception, the connection kept.
@@ -47,7 +47,7 @@ class JdbcErrorStatesTest {
             assertInstanceOf(SQLTransactionRollbackException.class, f.failure(), state);
             assertFalse(f.connection().isClosed());
         }
-        Failed range = failed(-919, "28T02", false);
+        Failed range = failed(-104, "28T02", false);
         assertInstanceOf(java.sql.SQLInvalidAuthorizationSpecException.class, range.failure(), "class 28");
         assertFalse(range.connection().isClosed(), "28T02 of a statement keeps the connection");
         Failed dropped = failed(-919, "28000", false);

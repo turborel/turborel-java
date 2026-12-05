@@ -76,15 +76,16 @@ class ErrorStatesTest {
     }
 
     /**
-     * Verifies: [PROTOCOL Errors and notices] 28T02 of a statement, SQLCODE -919, keeps the
-     * connection, as the server keeps the session, decided by the SQLSTATE 28T02: given whole,
-     * never retried; 28000 of SQLCODE -919 mid-session, the session's user dropped, loses it,
+     * Verifies: [PROTOCOL Errors and notices] a statement's class 28 of another SQLCODE than -919,
+     * 28T02 of -104 and SET SESSION AUTHORIZATION's 28000 of -104, keeps the connection: given
+     * whole, never retried; 28000 of SQLCODE -919 mid-session, the session's user dropped, loses it,
      * nothing sent again; 53100 of a statement, a database waiting for room, keeps the connection,
      * its passing to the next host being a login's alone.
      */
     @Test
     void aStatements28T02KeepsTheConnectionAndADroppedUserLosesIt() throws TurborelException {
-        failedThenKept(-919, "28T02", false).statements().query("VALUES 1");
+        failedThenKept(-104, "28T02", false).statements().query("VALUES 1");
+        failedThenKept(-104, "28000", false).statements().query("VALUES 1");
         failedThenKept(-904, "53100", false).statements().query("VALUES 1");
         Connection dropped = after(List.of(), error(-919, "28000", false), complete());
         TurborelException refused =

@@ -732,19 +732,17 @@ Close would fail with 24000; a statement prepared for that result set
 alone is still deallocated. Rows read whole, of no cursor, stay
 readable.
 
-#### D23. Class 28 of SQLCODE -919 ends the connection, but 28T02, after which the server keeps the session
+#### D23. Class 28 of SQLCODE -919 ends the connection; a statement's class 28 of another SQLCODE leaves it
 
-An Error of class 28 with SQLCODE -919 ends the connection: a login
-refused, and a session whose user is dropped, which the server ends
-with 28000. 28T02, of the same class and SQLCODE, a compute node's
-certificate bound to other ranges than the one a request or
-CLUSTER.RANGES names, is a statement's: the server keeps the session,
-so the driver keeps the connection, deciding by the SQLSTATE 28T02,
-gives the failure whole and never retries it, as a certificate does not
-change by itself. Through JDBC class 28 is a
-`SQLInvalidAuthorizationSpecException`. turborel-client drops the
-connection on 28T02 (turborel#120), and the protocol page does not yet
-say a dropped user's session ends with 28000 (turborel#121).
+An Error of class 28 with SQLCODE -919 is the connection's, and the
+server closes it: a refusal of credentials at login, or of a session
+whose user was dropped (28000). A statement's class 28 has another
+SQLCODE and leaves the session and its connection, as 28T02 of SQLCODE
+-104, a compute node's certificate bound to other ranges than the one a
+request or CLUSTER.RANGES names, and the 28000 of SET SESSION
+AUTHORIZATION do (Turborel's RULES.md D3720). Such a failure is given
+whole and never retried, as a certificate does not change by itself.
+Through JDBC class 28 is a `SQLInvalidAuthorizationSpecException`.
 
 ---
 
