@@ -71,6 +71,7 @@ public record Offer(List<String> capabilities, List<Attribute> attributes, int c
     public Offer attribute(String name, String value);
     public Offer database(@Nullable String name);
     public Offer role(@Nullable String name);
+    public Offer range(long range);                 // unsigned, Hello's attribute range
 }
 
 package com.turborel.jdbc.internal.auth;
@@ -161,7 +162,11 @@ for, among those the server serves, and its `role` the role the session
 sets as it begins, over the user's default role, each read by the
 server as an identifier *(extension)*. A database not served is refused
 before the user is proved (08004), and a role not granted refuses the
-login (0P000). A Notice before Ready, as 01T03 of a default role passed
+login (0P000). `Offer.standard()` asks for `range`, and an offer's
+`range` names the range of a cluster the connection is for, as Hello's
+attribute `range`, in place of any attribute of that name; a node that
+does not write it refuses with 08T03, and a server that is no node of a
+cluster with 08004 (Turborel's RULES.md D3610). A Notice before Ready, as 01T03 of a default role passed
 over, is kept as any is. A server past its connections sends one Error
 before Hello and closes: a Hello that cannot be written reads that one
 frame and gives its Error. A refusal of 08T01, while the database is

@@ -58,6 +58,8 @@ public final class Options {
     public static final String DATABASE = "database";
     /** See {@link #HOST}. */
     public static final String ROLE = "role";
+    /** See {@link #HOST}. The range of a cluster the connection is for (Turborel's RULES.md D3610). */
+    public static final String RANGE = "range";
 
     /** Every setting's name. */
     public static final List<String> KEYS = List.of(
@@ -82,7 +84,8 @@ public final class Options {
             TLS_LEAST_VERSION,
             TLS_KEY_EXCHANGE,
             DATABASE,
-            ROLE);
+            ROLE,
+            RANGE);
 
     /** The environment's variables, each the setting it gives, in order. */
     public static final List<Map.Entry<String, String>> ENVIRONMENT = List.of(
@@ -98,7 +101,8 @@ public final class Options {
             Map.entry("TURBOREL_SERVICE_FILE", SERVICE_FILE),
             Map.entry("TURBOREL_PASSFILE", PASSFILE),
             Map.entry("TURBOREL_DATABASE", DATABASE),
-            Map.entry("TURBOREL_ROLE", ROLE));
+            Map.entry("TURBOREL_ROLE", ROLE),
+            Map.entry("TURBOREL_RANGE", RANGE));
 
     private final Map<String, String> values;
 

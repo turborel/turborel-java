@@ -71,6 +71,7 @@ public final class Settings {
     private final Offering offering;
     private final @Nullable String database;
     private final @Nullable String sessionRole;
+    private final @Nullable Long range;
     private final KeyCache keyCache = new KeyCache();
     private volatile @Nullable Credentials credentials;
 
@@ -113,6 +114,34 @@ public final class Settings {
         offering = Offering.of(options.get(Options.TLS_LEAST_VERSION), options.get(Options.TLS_KEY_EXCHANGE));
         database = options.get(Options.DATABASE);
         sessionRole = options.get(Options.ROLE);
+        String ranged = options.get(Options.RANGE);
+        range = ranged == null ? null : range(ranged);
+    }
+
+    /**
+     * The range {@code text} names: a whole number from 1, unsigned, as turborel-client reads it;
+     * else SQLSTATE 08001 (Turborel's RULES.md D3610).
+     */
+    private static long range(String text) throws TurborelException {
+        try {
+            long n = Long.parseUnsignedLong(text.trim());
+            if (n != 0) {
+                return n;
+            }
+        } catch (NumberFormatException notOne) {
+            // Refused below.
+        }
+        throw Invalid.setting("[CLIENT Where settings come from] " + Options.RANGE + " is " + text + ", not a range");
+    }
+
+    /**
+     * The range of a cluster the connection is for, as Hello's attribute {@code range} names it;
+     * none, no range named (Turborel's RULES.md D3610).
+     *
+     * @return the range, unsigned, or none
+     */
+    public @Nullable Long range() {
+        return range;
     }
 
     /**

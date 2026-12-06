@@ -39,6 +39,7 @@ public final class Settings {
     public Offering offering();
     public @Nullable String database();
     public @Nullable String role();
+    public @Nullable Long range();                  // unsigned
     public @Nullable Credentials credentials();
     public void setCredentials(@Nullable Credentials held);
     public KeyCache keyCache();
@@ -146,9 +147,12 @@ presented with `tls_key`; else by trust. A secret mechanism over plain
 TCP is refused before anything is sent. Credentials held in memory,
 `setCredentials`, are presented in place of `tls_certificate` and
 `tls_key`. TLS takes the versions and offers the groups of `offering`.
-It asks for every capability but compression, names `database` and
-`role` in Hello, and sends `application_name` as the attribute
-`application`. Under `target`, it asks the server's role, as `Role.of`
+It asks for every capability but compression, `range` among them
+whether or not a range is named, as a compute node or follower whose
+range keeps bounds refuses a Hello that does not ask for it (08T04).
+It names `database` and `role` in Hello, sends `application_name` as
+the attribute `application`, and `range`, a whole number from 1, as the
+attribute `range` (Turborel's RULES.md D3610, D3619). Under `target`, it asks the server's role, as `Role.of`
 does, and leaves a server of another. A server not kept, it tries the
 next, but a refusal of SQLSTATE 08T01, while the database is held
 REFUSED, ends the connecting at once, given as the server told it. A
@@ -164,7 +168,15 @@ host again; one host alone gives the 53100 whole. A server that answers SQLSTATE
 gone until it is stopped, as it is connected to or on a connection made
 before, is passed by every connection of the same `Settings` after, a
 pool's included, and sent nothing again; with every host so passed,
-connecting fails with 08001, saying so (RULES.md D21).
+connecting fails with 08001, saying so (RULES.md D21). A node of a
+cluster that does not write the range named refuses with 08T03, its
+detail the host and port of the node that does, an IPv6 address in
+brackets: that node is connected to at once, with the same settings and
+TLS verifying its certificate for the host the address names, as far as
+three times in a row, before the next host. An 08T03 of no detail, or
+of an address with no port or no host, or a fourth in a row, is a
+refusal like any other. A refusal of 08T04 is given as the server told
+it, and no later round tries that host again.
 
 **Roles.** `Role.of` reads SERVER_READ_ONLY, as the server told it,
 `YES` being read-only; of a server that does not tell it, it runs

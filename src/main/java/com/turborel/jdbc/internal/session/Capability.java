@@ -65,6 +65,13 @@ public final class Capability {
     /** Execute's tag 23 opens a query's cursor scrollable, and Fetch's tag 24 moves it *(extension)*. */
     public static final String SCROLL = "scroll";
 
+    /**
+     * Hello's attribute {@code range} names the range of a cluster the connection is for, a node
+     * that does not write it refusing with 08T03; asked in every Hello, as it says too that the
+     * client reads a range's bounds (Turborel's RULES.md D3610, D3619).
+     */
+    public static final String RANGE = "range";
+
     /** Every capability of version 1, in the table's order. */
     public static final List<String> ALL = List.of(
             NOTICES,
@@ -91,7 +98,8 @@ public final class Capability {
             COLUMNS,
             DATABASE,
             ROLE,
-            SCROLL);
+            SCROLL,
+            RANGE);
 
     private Capability() {}
 }

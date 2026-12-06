@@ -40,7 +40,9 @@ import org.jspecify.annotations.Nullable;
  * a connection it made, is passed by every connection of the same settings after, a pool's too,
  * never sent anything again on the driver's own (RULES.md D21). A host that refuses a login with
  * 53100, its database waiting for room under STORAGE.MAX_BYTES, is passed for the next and not tried
- * again in a later round of the same connecting, as that wait lasts until an operator acts. As Turborel's {@code
+ * again in a later round of the same connecting, as that wait lasts until an operator acts, and
+ * so is one that refuses with 08T04, a range that keeps bounds. A refusal of 08T03 is followed to
+ * the node its detail names, as far as three times in a row (Turborel's RULES.md D3610, D3619). As Turborel's {@code
  * client/src/failover.rs}, which has no gone host.
  */
 final class Failover {
@@ -66,11 +68,21 @@ final class Failover {
     private static final int NANOS_PER_MILLI = 1_000_000;
 
     /**
-     * A login refused while the database waits for room under its STORAGE.MAX_BYTES: no moment's
-     * wait, so the host is passed in every later round of the same connecting (Turborel's RULES.md
-     * D3641).
+     * The refusals whose host is passed in every later round of the same connecting: 53100, a
+     * database waiting for room under its STORAGE.MAX_BYTES, no moment's wait (Turborel's RULES.md
+     * D3641); 08T04, a range that keeps bounds refusing a client that did not ask for {@code range},
+     * not to be retried (Turborel's RULES.md D3619).
      */
-    private static final String FULL = "53100";
+    private static final java.util.Set<String> PASSED_LATER = java.util.Set.of("53100", "08T04");
+
+    /** A refusal sending the connection on to the node that writes its range, its detail that node's address. */
+    private static final String SENT_ON = "08T03";
+
+    /** The greatest port, a {@code u16}. */
+    private static final int MOST_PORT = 0xFFFF;
+
+    /** The most times in a row a connection is sent on to another node (Turborel's RULES.md D3610). */
+    private static final int SENDS = 3;
 
     /** Why a host is passed: its server answered that it is gone. */
     private static final String GONE_PASSED = "[CLIENT Several servers] passed: its server answered that it is gone"
@@ -151,7 +163,7 @@ final class Failover {
         if (settings.loadBalance() == LoadBalance.RANDOM) {
             shuffle(hosts, seed());
         }
-        boolean overTcp = hosts.stream().anyMatch(h -> h instanceof Host.Tcp);
+        boolean overTcp = hosts.stream().anyMatch(h -> h instanceof Host.Tcp) || settings.range() != null;
         TlsConfig tls = overTcp ? Modes.config(settings.tlsMode(), settings.tls(), settings.credentials()) : null;
         tls = tls == null ? null : tls.offering(settings.offering());
         for (Host host : hosts) {
@@ -168,7 +180,7 @@ final class Failover {
             }
             for (Reached reached : targets(host, settings.tls().serverName(), tls)) {
                 try {
-                    return attempt(settings, host, reached.resolved().target());
+                    return sent(settings, host, reached, tls);
                 } catch (TurborelException failure) {
                     if (HELD_REFUSED.equals(failure.getSQLState())) {
                         throw failure;
@@ -176,7 +188,7 @@ final class Failover {
                     if (Failure.gone(failure.getSQLState())) {
                         settings.gone(host);
                     }
-                    if (FULL.equals(failure.getSQLState())) {
+                    if (PASSED_LATER.contains(failure.getSQLState())) {
                         full.put(host, failure);
                     }
                     at.add(reached.at());
@@ -250,6 +262,65 @@ final class Failover {
     }
 
     /**
+     * A connection to {@code host} reached as {@code reached} is; refused with 08T03, which names in
+     * its detail the node that writes the range, a connection to that node at once, over its
+     * targets as a host of the settings, sent on again as far as {@link #SENDS} times in a row; else
+     * the refusal (Turborel's RULES.md D3610).
+     */
+    private static Connection sent(Settings settings, Host host, Reached reached, @Nullable TlsConfig tls)
+            throws TurborelException {
+        TurborelException failure;
+        try {
+            return attempt(settings, host, reached.resolved().target());
+        } catch (TurborelException refused) {
+            failure = refused;
+        }
+        for (int i = 0; i < SENDS; i++) {
+            Host.Tcp next = sentOn(failure);
+            if (next == null) {
+                throw failure;
+            }
+            for (Reached writer : targets(next, settings.tls().serverName(), tls)) {
+                try {
+                    return attempt(settings, next, writer.resolved().target());
+                } catch (TurborelException refused) {
+                    failure = refused;
+                }
+            }
+        }
+        throw failure;
+    }
+
+    /**
+     * The node {@code failure} sends the connection on to: of SQLSTATE 08T03, decided by it alone,
+     * its detail a host and a port, an IPv6 address in brackets; else none.
+     */
+    static Host.@Nullable Tcp sentOn(TurborelException failure) {
+        String address = failure.diagnostics().get("DETAIL");
+        return SENT_ON.equals(failure.getSQLState()) && address != null ? hostOf(address) : null;
+    }
+
+    /** The host and port {@code address} names, an IPv6 address in brackets, or none. */
+    static Host.@Nullable Tcp hostOf(String address) {
+        int colon = address.lastIndexOf(':');
+        if (colon < 0) {
+            return null;
+        }
+        String name = address.substring(0, colon);
+        int port;
+        try {
+            port = Integer.parseInt(address.substring(colon + 1));
+        } catch (NumberFormatException none) {
+            return null;
+        }
+        if (name.startsWith("[") && name.endsWith("]") && name.length() > 1) {
+            name = name.substring(1, name.length() - 1);
+        }
+        boolean ported = port >= 0 && port <= MOST_PORT;
+        return ported && !name.isEmpty() ? new Host.Tcp(name, port) : null;
+    }
+
+    /**
      * A connection to {@code host} over {@code target}, logged in and of the role asked; under
      * {@link TlsMode#PREFER}, over plain TCP if TLS cannot be begun.
      */
@@ -282,9 +353,11 @@ final class Failover {
      * the program's name, if given, as the connection attribute {@code application}, and the
      * database and role, if given.
      */
-    private static Offer offer(Settings settings) {
+    static Offer offer(Settings settings) {
         String name = settings.applicationName();
         Offer offer = Offer.standard().database(settings.database()).role(settings.role());
+        Long range = settings.range();
+        offer = range == null ? offer : offer.range(range);
         return name == null ? offer : offer.attribute(Offer.APPLICATION, name);
     }
 

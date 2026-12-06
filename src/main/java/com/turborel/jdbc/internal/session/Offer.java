@@ -112,6 +112,25 @@ public record Offer(
     }
 
     /**
+     * As it is, naming the range {@code range} of a cluster, Hello's attribute {@code range}, in
+     * place of any attribute of that name, and asking for the capability {@code range} if it did
+     * not (Turborel's RULES.md D3610).
+     *
+     * @param range the range, a whole number from 1, unsigned
+     * @return the offer naming it
+     */
+    public Offer range(long range) {
+        List<String> asked = new ArrayList<>(capabilities);
+        if (!asked.contains(Capability.RANGE)) {
+            asked.add(Capability.RANGE);
+        }
+        List<Attribute> kept = new ArrayList<>(attributes);
+        kept.removeIf(each -> each.name().equals(Capability.RANGE));
+        kept.add(new Attribute(Capability.RANGE, Long.toUnsignedString(range)));
+        return new Offer(asked, kept, compressFrom, database, role);
+    }
+
+    /**
      * As it is, with a connection attribute.
      *
      * @param name its name

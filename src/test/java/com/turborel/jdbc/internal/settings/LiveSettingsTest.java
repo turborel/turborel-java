@@ -429,4 +429,25 @@ class LiveSettingsTest {
             assertTrue(c.target() != null && !c.target().tls());
         }
     }
+
+    /**
+     * Verifies: [PROTOCOL Capabilities] a server that is no node of a cluster grants {@code range},
+     * which every Hello asks for, and serves a connection that names no range; [CLIENT Where
+     * settings come from] one that names a range it refuses with SQLSTATE 08004.
+     */
+    @Test
+    void aRangeOfAServerOfNoClusterIsRefused() throws TurborelException, IOException {
+        LiveServer.get();
+        try (Connection c =
+                settings("turborel://ann@" + AT + "/?tls_mode=disable").connect()) {
+            assertTrue(c.granted().contains(com.turborel.jdbc.internal.session.Capability.RANGE));
+            assertEquals(LiveServer.OWNER, c.authorization());
+            c.terminate();
+        }
+        TurborelException refused = assertThrows(
+                TurborelException.class,
+                () -> settings("turborel://ann@" + AT + "/?tls_mode=disable&range=1")
+                        .connect());
+        assertEquals("08004", refused.getSQLState(), refused.getMessage());
+    }
 }

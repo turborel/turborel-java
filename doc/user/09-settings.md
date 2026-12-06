@@ -86,7 +86,11 @@ the setting `database` does: the server reads it as an identifier, so
 names none, the server's default. A database the server does not serve
 is refused as the connection opens (SQLSTATE 08004). The setting `role`
 names the role the session sets as it signs in, over the user's default
-role; one not granted refuses the connection (0P000).
+role; one not granted refuses the connection (0P000). The setting
+`range`, a whole number from 1, names the range of a cluster the
+connection is for: a node of the cluster that does not write it sends
+the connection on to the node that does, and a server that is no node
+of a cluster refuses it (08004). Another value is refused (08001).
 
 ```text
 turborel://ann@db1.example,db2.example:7500/?target=read-write&connect_timeout=5

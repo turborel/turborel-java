@@ -35,6 +35,7 @@ environment's, then the default.
 | `tls_key_exchange` | | The key exchange groups offered, by commas, in order, of X25519MLKEM768, SECP256R1MLKEM768, MLKEM768, MLKEM1024, X25519, SECP256R1 and SECP384R1, in any case | `X25519MLKEM768,X25519,SECP256R1,SECP384R1` |
 | `database` | TURBOREL_DATABASE | The database, of those the server serves, an identifier *(extension)* | none, the server's default |
 | `role` | TURBOREL_ROLE | The role the session sets as it signs in, as SET ROLE of it would *(extension)* | none, the user's default role |
+| `range` | TURBOREL_RANGE | The range of a cluster the connection is for, a whole number from 1, sent as Hello's attribute `range`; a node that does not write it sends the connection on to the node that does *(extension)* | none |
 
 A variable set but empty gives nothing. A service's section cannot set
 `service` or `service_file`. The words of `tls_mode`, `channel_binding`,

@@ -27,7 +27,7 @@ turborel-client, does: TCP, Unix sockets and Windows named pipes, TLS
 1.3, the server's certificate verified by default, with its key exchange
 groups chosen, a client certificate from a
 file or held in memory, SCRAM-SHA-256 and SCRAM-SHA-256-PLUS, the
-database and role a connection names, prepared statements and cursors,
+database, role and cluster range a connection names, prepared statements and cursors,
 scrollable ones *(extension)* among them,
 large objects, bulk copy (by column, where the server grants it), import and export, settings from a URI, the
 environment and service and password files, several servers, pipelines
