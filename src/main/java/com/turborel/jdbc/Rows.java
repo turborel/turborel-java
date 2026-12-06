@@ -65,17 +65,18 @@ interface Rows {
 
     /**
      * The rows of a cursor of {@code statement}, its first batch read, the rest fetched {@code
-     * fetch} at a time; the statement destroyed as the rows end if {@code owned}.
+     * fetch} at a time; the statement destroyed as the rows end if {@code owner} holds it.
      *
      * @param statements what runs the statement
      * @param statement the statement
      * @param first its first batch
      * @param fetch how many rows each fetch takes
-     * @param owned whether the rows destroy the statement as they end
+     * @param owner what holds the statement, which the rows destroy as they end; none, the program's
      * @return their source
      */
-    static Rows cursor(Statements statements, Statement statement, Batch first, long fetch, boolean owned) {
-        return new Cursor(statements, statement, first, fetch, owned);
+    static Rows cursor(
+            Statements statements, Statement statement, Batch first, long fetch, Released.@Nullable Held owner) {
+        return new Cursor(statements, statement, first, fetch, owner);
     }
 
     /** The rows of a cursor. */
@@ -83,16 +84,16 @@ interface Rows {
         private final Statements statements;
         private final Statement statement;
         private final long fetch;
-        private final boolean owned;
+        private final Released.@Nullable Held owner;
         private Iterator<List<Value>> batch;
         private boolean more;
         private boolean open = true;
 
-        Cursor(Statements statements, Statement statement, Batch first, long fetch, boolean owned) {
+        Cursor(Statements statements, Statement statement, Batch first, long fetch, Released.@Nullable Held owner) {
             this.statements = statements;
             this.statement = statement;
             this.fetch = fetch;
-            this.owned = owned;
+            this.owner = owner;
             this.batch = first.rows().iterator();
             this.more = first.more();
         }
@@ -128,7 +129,9 @@ interface Rows {
                     statements.closeCursor(statement);
                 }
             } finally {
-                if (owned) {
+                Released.Held held = owner;
+                if (held != null) {
+                    held.remove(statement);
                     statements.deallocate(statement);
                 }
             }

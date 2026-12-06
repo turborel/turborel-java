@@ -63,6 +63,10 @@ Each is told in full in [§7](#7-the-decisions).
 | D18 | The key exchange groups are chosen where the JDK can, from JDK 20; before it, only the default list is taken |
 | D19 | TLS verifies by default, `verify-full`, SCRAM bound by default over TLS that verifies, and a refusal says what to do |
 | D20 | A scroll-insensitive PreparedStatement's query scrolls a cursor on the server, granted `scroll`, read a window of the fetch size, else 100 rows, at a time; a Statement's, or one where `scroll` is not granted, is held whole and scrolled in memory |
+| D21 | A server that answers it is gone, TBS01 or TBR04, is passed by every connection of the same settings after |
+| D22 | A result set of a server cursor is closed as its transaction ends, nothing sent for its cursor |
+| D23 | Class 28 of SQLCODE -919 ends the connection; a statement's class 28 of another SQLCODE leaves it |
+| D24 | Server statements are released as the program lets go of them: at close, and of a JDBC statement found unreachable |
 
 ---
 
@@ -743,6 +747,26 @@ request or CLUSTER.RANGES names, and the 28000 of SET SESSION
 AUTHORIZATION do (Turborel's RULES.md D3720). Such a failure is given
 whole and never retried, as a certificate does not change by itself.
 Through JDBC class 28 is a `SQLInvalidAuthorizationSpecException`.
+
+#### D24. Server statements are released as the program lets go of them: at close, and of a JDBC statement found unreachable
+
+A connection holds at most SERVER.MAX_STATEMENTS prepared statements,
+1024, and refuses the next with SQLSTATE TB918, so each the driver
+prepares is deallocated as the program lets go of it. A
+PreparedStatement deallocates its statement at `close`, and so as
+`closeOnCompletion` closes it; a Statement's statement prepared for a
+cursor is deallocated as the cursor ends, its result set closed or the
+statement run again, or at once, put back for the next request, if the
+cursor cannot be opened. Closing the connection ends the session, which
+holds them. A JDBC statement the program drops without closing is held
+by its connection weakly, so the collector can find it unreachable: a
+`java.lang.ref.Cleaner`, of the daemon thread `turborel-jdbc-released`,
+then notes its server statements, and the connection closes each one's
+cursor, if open, and deallocates it on its own thread before its next
+request, as a connection is not used by two threads at once. A cursor
+not open, or a statement the session forgot already, is no failure of
+that request. The driver keeps no cache of statements. The low-level
+`Statements.prepare` gives a statement the program deallocates itself.
 
 ---
 

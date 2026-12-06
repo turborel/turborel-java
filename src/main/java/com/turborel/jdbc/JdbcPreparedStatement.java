@@ -52,10 +52,12 @@ class JdbcPreparedStatement extends JdbcStatement implements PreparedStatement {
     JdbcPreparedStatement(JdbcConnection connection, String sql) throws SQLException {
         super(connection);
         try {
+            connection.released.drain(connection.session().statements());
             this.prepared = connection.session().statements().prepare(sql(sql));
         } catch (SQLException failure) {
             throw Errors.classed(failure);
         }
+        held.add(prepared);
         this.values = new Value[prepared.parameters().size()];
     }
 
@@ -219,6 +221,7 @@ class JdbcPreparedStatement extends JdbcStatement implements PreparedStatement {
         if (isClosed()) {
             return;
         }
+        held.remove(prepared);
         try {
             super.close();
         } finally {

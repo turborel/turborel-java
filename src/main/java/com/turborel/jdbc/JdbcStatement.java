@@ -36,6 +36,10 @@ class JdbcStatement implements Statement {
     private static final DataType KEY_TYPE = new DataType.CharacterType(true, 0, CharUnits.CHARACTERS);
 
     final JdbcConnection connection;
+
+    /** What it holds on the server, released as it closes or is found unreachable ({@link Released}). */
+    final Released.Held held;
+
     private @Nullable JdbcResultSet result;
     private long updateCount = NO_COUNT;
     private List<String> generated = List.of();
@@ -54,6 +58,7 @@ class JdbcStatement implements Statement {
 
     JdbcStatement(JdbcConnection connection) {
         this.connection = connection;
+        this.held = connection.released.held(this);
     }
 
     /** Refuses a statement closed, or of a connection closed. */
@@ -83,6 +88,7 @@ class JdbcStatement implements Statement {
     final boolean running(Run run) throws SQLException {
         open();
         closeResult();
+        connection.released.drain(statements());
         warnings = null;
         generated = List.of();
         updateCount = NO_COUNT;
@@ -151,7 +157,7 @@ class JdbcStatement implements Statement {
 
     /** Takes a cursor's rows as the statement's result set. */
     final boolean cursor(com.turborel.jdbc.internal.session.Statement prepared, Batch first, boolean owned) {
-        Rows rows = Rows.cursor(statements(), prepared, first, fetchSize, owned);
+        Rows rows = Rows.cursor(statements(), prepared, first, fetchSize, owned ? held : null);
         result = new JdbcResultSet(this, connection, prepared.columns(), rows)
                 .limited(maxRows)
                 .cut(maxFieldSize);
@@ -170,7 +176,13 @@ class JdbcStatement implements Statement {
             }
             com.turborel.jdbc.internal.session.Statement prepared = statements().prepare(sent);
             if (!prepared.columns().isEmpty()) {
-                return cursor(prepared, statements().openCursor(prepared, List.of(), fetchSize), true);
+                held.add(prepared);
+                try {
+                    return cursor(prepared, statements().openCursor(prepared, List.of(), fetchSize), true);
+                } catch (SQLException failure) {
+                    held.release(prepared);
+                    throw failure;
+                }
             }
             try {
                 return outcome(statements().execute(prepared, List.of()));
@@ -363,33 +375,10 @@ class JdbcStatement implements Statement {
     final long[] counts(Pipeline pipeline) throws SQLException {
         long[][] made = new long[1][];
         running(() -> {
-            made[0] = countsOf(pipeline);
+            made[0] = BatchCounts.of(pipeline);
             return false;
         });
         return made[0];
-    }
-
-    private long[] countsOf(Pipeline pipeline) throws SQLException {
-        List<Pipeline.Piped> outcomes = pipeline.run();
-        long[] counts = new long[outcomes.size()];
-        SQLException first = null;
-        for (int i = 0; i < counts.length; i++) {
-            Pipeline.Piped each = outcomes.get(i);
-            counts[i] = EXECUTE_FAILED;
-            if (each instanceof Pipeline.Piped.Done done && done.outcome() instanceof Outcome.Done count) {
-                Long rows = count.completed().fields().rows();
-                counts[i] = rows == null ? SUCCESS_NO_INFO : rows;
-            } else if (first == null) {
-                first = each instanceof Pipeline.Piped.Failed failed
-                        ? failed.failure()
-                        : Errors.misuse("request " + (i + 1) + " of a batch gave a result set");
-            }
-        }
-        if (first != null) {
-            throw new BatchUpdateException(
-                    first.getMessage(), first.getSQLState(), first.getErrorCode(), counts, first);
-        }
-        return counts;
     }
 
     @Override
@@ -401,6 +390,7 @@ class JdbcStatement implements Statement {
         try {
             closeResult();
         } finally {
+            held.close();
             connection.statementClosed(this);
         }
     }

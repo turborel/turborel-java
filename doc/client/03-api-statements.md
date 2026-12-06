@@ -36,7 +36,8 @@ ANALYZE, which the server runs only so, give the plan's rows.
 **Fetch size.** Of a fetch size of 0, the default, a query's rows are
 read whole as it runs. Of a fetch size above 0 they are read by a
 cursor, that many at a time as `next` needs them: a `Statement`
-prepares its SQL to open it, and deallocates it as the cursor ends.
+prepares its SQL to open it, and deallocates it as the cursor ends, or
+before the next request if the cursor cannot be opened.
 `setMaxRows` gives at most that many rows, all if 0; `setMaxFieldSize`
 cuts each character or binary string read to at most that many octets,
 a character string at a character's end as UTF-8 writes it, none if 0.
@@ -51,7 +52,13 @@ target type, and `setNull`'s, are not needed and not used. A parameter
 of no value fails the statement, nothing sent (07001).
 `getMetaData` gives the columns of a query, none of another statement,
 and `getParameterMetaData` the parameters, without running it. Closing
-it deallocates it.
+it, or its result set under `closeOnCompletion`, deallocates it on the
+server, as closing its connection ends them all. A statement the
+program drops without closing is deallocated once the collector finds
+it unreachable, before the connection's next request, its cursor closed
+first if open, so a connection never comes to hold SERVER.MAX_STATEMENTS,
+1024, of them (TB918) by ordinary use; the driver keeps no cache of
+statements (RULES.md D24).
 
 **Callable statements.** `prepareCall` takes a CALL, or JDBC's
 `{call …}`. JDBC counts each `?` of it, and the server takes its input

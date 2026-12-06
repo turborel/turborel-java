@@ -26,21 +26,21 @@ final class Holdability {
     }
 
     /** Closes the result set of each of {@code statements} a server cursor was open under. */
-    static void ended(List<JdbcStatement> statements) throws SQLException {
+    static void ended(java.util.Collection<JdbcStatement> statements) throws SQLException {
         for (JdbcStatement each : List.copyOf(statements)) {
             each.transactionEnded();
         }
     }
 
     /** As {@link #ended}, if {@code session} has no transaction active after a statement. */
-    static void checked(Connection session, List<JdbcStatement> statements) throws SQLException {
+    static void checked(Connection session, java.util.Collection<JdbcStatement> statements) throws SQLException {
         if (!session.isLost() && !session.inTransaction()) {
             ended(statements);
         }
     }
 
     /** As {@link #checked}, after a statement's {@code failure}, any failure of the closing suppressed on it. */
-    static void checkedAfter(Connection session, List<JdbcStatement> statements, SQLException failure) {
+    static void checkedAfter(Connection session, java.util.Collection<JdbcStatement> statements, SQLException failure) {
         try {
             checked(session, statements);
         } catch (SQLException closing) {

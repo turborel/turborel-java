@@ -32,6 +32,12 @@
     <Class name="com.turborel.jdbc.internal.session.Script"/>
     <Bug pattern="EI_EXPOSE_REP"/>
   </Match>
+  <!-- The test of statements dropped unclosed asks the collector to run,
+       as what it tests is what happens once it does. -->
+  <Match>
+    <Class name="com.turborel.jdbc.LiveStatementReleaseTest"/>
+    <Bug pattern="DM_GC"/>
+  </Match>
   <!-- The tests name /tmp for Unix sockets, whose paths must be shorter
        than SUN_LEN, which macOS's temporary directory is not, and the
        name of a Windows named pipe, refused off Windows; the settings'

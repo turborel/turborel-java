@@ -48,7 +48,10 @@ final class JdbcConnection implements TurborelConnection {
 
     private final Connection session;
     private final String url;
-    private final List<JdbcStatement> statements = new ArrayList<>();
+    // Held weakly, so one dropped unclosed is found unreachable and its server statements released.
+    private final java.util.Set<JdbcStatement> statements =
+            java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+    final Released released = new Released();
     private final Properties clientInfo = new Properties();
     private boolean closed;
     private boolean readOnly;

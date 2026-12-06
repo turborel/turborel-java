@@ -110,7 +110,12 @@ INOUT or OUT, its ordinal position from 1 and its type; of another
 statement it is none, and each parameter is IN.
 `execute` runs it with a value for each parameter: a query's rows, all
 of them; a CALL's output parameters' values, as a row; another
-statement's completion. `deallocate` destroys it.
+statement's completion. `deallocate` destroys it. A statement stays on
+the server until it is deallocated or the session ends: a connection
+holds at most SERVER.MAX_STATEMENTS, 1024, and refuses the next prepare
+with SQLSTATE TB918, so a program that prepares per request deallocates
+each as it is done with it. JDBC's statements do so themselves
+([Statement](03-api-statements.md)).
 
 **Cursors.** `openCursor` executes a query and takes at most `rows` of
 its rows, all if 0; the `Batch` says whether more follow. `fetch` takes
