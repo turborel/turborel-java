@@ -63,7 +63,7 @@ JDBC's compliance tests. It logs nothing, so `getParentLogger` fails.
 | -919 | 08001 | `connect`: a setting that cannot be read, or settings no connection can be made by |
 | | 08004 | `connect`: the server rejected the connection for now, as while its database is opened again or past its connections, or each server named did; connecting again may make it, so a `SQLTransientConnectionException`; so too a database the server does not serve |
 | | 08T01 | `connect`: the server's database is held REFUSED; never retried, a `SQLNonTransientConnectionException` |
-| | 08T02 | `connect`: each server refused the login as its database is opened again, past the rounds made again within `connect_timeout`; a `SQLTransientConnectionException` |
+| | 08T02 | `connect`: each server refused the login as its database is opened again, or as a replica's database made anew awaits its group's state, past the rounds made again within `connect_timeout`; a `SQLTransientConnectionException` |
 | | | `connect`: as [Connections](21-connections.md) says of connecting; one of class 08 but 08004 a `SQLNonTransientConnectionException`, its cause the `TurborelException` |
 | -900 | 0A000 | `getParentLogger`, a `SQLFeatureNotSupportedException` |
 

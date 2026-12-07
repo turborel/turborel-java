@@ -8,7 +8,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * Connecting again to a server whose database is opened again in place ([CLIENT Several servers],
  * *(extension)*). Such a server refuses a login with SQLSTATE 08T02 until the database is open, as
- * its node starts, is deposed or takes over, and then takes it. So a round of the hosts that kept
+ * its node starts, is deposed or takes over, and then takes it; so does a replica's server whose
+ * database was made anew, or whose log was lost, until its group's state is installed. So a round of the hosts that kept
  * none, one of them refusing so, is made again within the connect timeout. Each wait is the longer
  * of twice the one before and the time the round took, so the rounds cost the server no more than
  * half the time, and the last wait ends by the timeout. With no connect timeout there is no bound to
@@ -27,7 +28,8 @@ final class Again {
     private Again() {}
 
     /**
-     * Whether {@code failure} refuses a login while the database is opened again.
+     * Whether {@code failure} refuses a login while the database is opened again, or a replica's
+     * database made anew awaits its group's state.
      *
      * @param failure the failure
      * @return whether it is to be made again once the database is open

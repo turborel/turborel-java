@@ -70,8 +70,8 @@ final class Errors {
     /**
      * {@code failure} as JDBC classes it: a syntax error or access rule violation, SQLSTATE class
      * 42 (and the older 2A and 37), a {@link SQLSyntaxErrorException}; a connection the server
-     * rejected for now, 08004, or while its database is opened again, 08T02, which connecting
-     * again may make, a {@link
+     * rejected for now, 08004, or while its database is opened again or a replica's database made
+     * anew awaits its group's state, 08T02, which connecting again may make, a {@link
      * java.sql.SQLTransientConnectionException}; any other connection exception, class 08, or a
      * server gone, TBS01 or TBR04, a {@link java.sql.SQLNonTransientConnectionException}; invalid
      * authorization, class 28, a {@link java.sql.SQLInvalidAuthorizationSpecException}, decided by

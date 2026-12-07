@@ -34,8 +34,8 @@ import org.jspecify.annotations.Nullable;
  * LoadBalance#RANDOM}, and each address a host's name resolves to in turn, every step within the
  * connect timeout. A server reached, logged in to and of the role the settings ask ({@link Role})
  * is kept; another is left and the next tried, but a refusal not to be retried (08T01) is given
- * whole at once. A round that kept none, one host refusing while its database is opened again
- * (08T02), is made again after a wait ({@link Again}). No server kept, the failure says why each was not.
+ * whole at once. A round that kept none, one host refusing while its database is opened again,
+ * or a replica's made anew awaits its group's state (08T02), is made again after a wait ({@link Again}). No server kept, the failure says why each was not.
  * A host whose server answered that it is gone, TBS01 or TBR04, as it was connected to or later on
  * a connection it made, is passed by every connection of the same settings after, a pool's too,
  * never sent anything again on the driver's own (RULES.md D21). A host that refuses a login with

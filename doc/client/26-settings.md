@@ -157,7 +157,9 @@ does, and leaves a server of another. A server not kept, it tries the
 next, but a refusal of SQLSTATE 08T01, while the database is held
 REFUSED, ends the connecting at once, given as the server told it. A
 round of the hosts that kept none, one refusing with 08T02 as its
-database is opened again in place, is made again after a wait: each
+database is opened again in place, or as a replica's database made
+anew, or whose log was lost, awaits its group's state, is made again
+after a wait: each
 wait twice the one before and at least as long as the round took, and
 at least 1 ms, the rounds timed by a clock of fine resolution, all
 within `connect_timeout` from the first round; with `connect_timeout=0`
