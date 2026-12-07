@@ -1014,4 +1014,3 @@ later decision of RULES.md.
 | S-API-12 | `unwrap` to the driver's own interfaces for what JDBC has no place for | `[DESIGN] D2` | done |
 | S-API-13 | Every failure a `TurborelException`, its SQLCODE the vendor code | `[DESIGN] D9` | done |
 | S-API-14 | Loaded by DBeaver and DataGrip as they load a JDBC driver | `[DESIGN] D2` | done |
-| S-API-15 | A statement's server statement released at `close`, with `closeOnCompletion`, with its connection, and of a statement dropped unclosed once found unreachable, so SERVER.MAX_STATEMENTS is never met by ordinary use | `[DESIGN] D24` | done |
