@@ -48,7 +48,6 @@ final class JdbcConnection implements TurborelConnection {
 
     private final Connection session;
     private final String url;
-    // Held weakly, so one dropped unclosed is found unreachable and its server statements released.
     private final java.util.Set<JdbcStatement> statements =
             java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
     final Released released = new Released();
@@ -111,6 +110,7 @@ final class JdbcConnection implements TurborelConnection {
     void run(String sql) throws SQLException {
         open();
         try {
+            released.drain(session.statements());
             session.statements().query(sql);
             transactionChecked();
         } catch (SQLException failure) {
@@ -477,7 +477,7 @@ final class JdbcConnection implements TurborelConnection {
         if (isClosed()) {
             return false;
         }
-        return Validity.answers(session, timeout);
+        return Validity.answers(session, released, timeout);
     }
 
     @Override

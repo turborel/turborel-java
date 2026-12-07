@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 class ReleasedTest {
     /**
      * Verifies: [CLIENT Prepared statements] a statement released, or still held as its owner
-     * closes, is noted and deallocated before the connection's next request, its cursor closed
+     * closes, is noted and deallocated before the connection next prepares, executes or queries, its cursor closed
      * first; a cursor not open (24000) or a statement the session forgot (26000) is no failure; a
      * statement removed, deallocated by its owner, is not noted again; [DESIGN] D24.
      */

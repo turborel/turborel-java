@@ -756,16 +756,17 @@ prepares is deallocated as the program lets go of it. A
 PreparedStatement deallocates its statement at `close`, and so as
 `closeOnCompletion` closes it; a Statement's statement prepared for a
 cursor is deallocated as the cursor ends, its result set closed or the
-statement run again, or at once, put back for the next request, if the
-cursor cannot be opened. Closing the connection ends the session, which
+statement run again, or, if the cursor cannot be opened, before the
+connection next prepares, executes or queries. Closing the connection ends the session, which
 holds them. A JDBC statement the program drops without closing is held
 by its connection weakly, so the collector can find it unreachable: a
 `java.lang.ref.Cleaner`, of the daemon thread `turborel-jdbc-released`,
 then notes its server statements, and the connection closes each one's
-cursor, if open, and deallocates it on its own thread before its next
-request, as a connection is not used by two threads at once. A cursor
-not open, or a statement the session forgot already, is no failure of
-that request. The driver keeps no cache of statements. The low-level
+cursor, if open, and deallocates it on its own thread before it next
+prepares, executes or queries, its own queries of DatabaseMetaData,
+`isValid` and COMMIT among them, as a connection is not used by two
+threads at once. A cursor not open, or a statement the session forgot
+already, is no failure of what it then runs. The driver keeps no cache of statements. The low-level
 `Statements.prepare` gives a statement the program deallocates itself.
 
 ---

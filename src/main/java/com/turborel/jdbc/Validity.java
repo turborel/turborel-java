@@ -20,11 +20,12 @@ final class Validity {
      * Whether {@code session} answers within {@code timeout} seconds, none if 0.
      *
      * @param session the connection, open
+     * @param released the statements to deallocate before a query, as the check is one
      * @param timeout the seconds it waits, 0 or more
      * @return whether it answered
      * @throws SQLException if its read timeout cannot be set back
      */
-    static boolean answers(Connection session, int timeout) throws SQLException {
+    static boolean answers(Connection session, Released released, int timeout) throws SQLException {
         Duration before = session.readTimeout();
         boolean limited = false;
         try {
@@ -32,6 +33,7 @@ final class Validity {
             if (session.granted().contains(Capability.PING)) {
                 session.controls().ping();
             } else {
+                released.drain(session.statements());
                 checked(session);
             }
             return true;

@@ -14,8 +14,9 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  * and of a JDBC statement the program dropped without closing, once the collector finds it
  * unreachable, so a connection never comes to hold SERVER.MAX_STATEMENTS of them (SQLSTATE TB918)
  * by ordinary use. A {@link Cleaner}, of a daemon thread named {@value #THREAD}, notes the server
- * statements of each unreachable JDBC statement; the connection deallocates them on its own thread
- * before its next request, as it is not to be used by two threads at once.
+ * statements of each unreachable JDBC statement, which its connection holds weakly so the
+ * collector can find it; the connection deallocates them on its own thread before it next
+ * prepares, executes or queries, as it is not to be used by two threads at once.
  */
 final class Released {
     /** The cleaner's thread's name. */
@@ -50,7 +51,7 @@ final class Released {
             statements.remove(statement);
         }
 
-        /** Notes {@code statement} for its connection to deallocate before its next request. */
+        /** Notes {@code statement} for its connection to deallocate before it next prepares, executes or queries. */
         void release(Statement statement) {
             statements.remove(statement);
             pending.add(statement);
@@ -77,7 +78,7 @@ final class Released {
     /**
      * Deallocates each statement noted for release, its cursor closed first if one is open, as a
      * result set dropped unread leaves it. A cursor not open, or a statement the session forgot
-     * already, by a reset, or of a connection lost, is no failure of the program's next request.
+     * already, by a reset, or of a connection lost, is no failure of what the connection then runs.
      */
     void drain(Statements statements) {
         for (Statement each = pending.poll(); each != null; each = pending.poll()) {

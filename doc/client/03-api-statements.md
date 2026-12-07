@@ -37,7 +37,8 @@ ANALYZE, which the server runs only so, give the plan's rows.
 read whole as it runs. Of a fetch size above 0 they are read by a
 cursor, that many at a time as `next` needs them: a `Statement`
 prepares its SQL to open it, and deallocates it as the cursor ends, or
-before the next request if the cursor cannot be opened.
+before the connection next prepares, executes or queries if the cursor
+cannot be opened.
 `setMaxRows` gives at most that many rows, all if 0; `setMaxFieldSize`
 cuts each character or binary string read to at most that many octets,
 a character string at a character's end as UTF-8 writes it, none if 0.
@@ -55,7 +56,8 @@ and `getParameterMetaData` the parameters, without running it. Closing
 it, or its result set under `closeOnCompletion`, deallocates it on the
 server, as closing its connection ends them all. A statement the
 program drops without closing is deallocated once the collector finds
-it unreachable, before the connection's next request, its cursor closed
+it unreachable, before the connection next prepares, executes or
+queries, its cursor closed
 first if open, so a connection never comes to hold SERVER.MAX_STATEMENTS,
 1024, of them (TB918) by ordinary use; the driver keeps no cache of
 statements (RULES.md D24).

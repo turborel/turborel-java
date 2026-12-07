@@ -111,6 +111,7 @@ abstract class MetaDataQueries extends MetaDataFacts {
     /** The rows of a query of the driver's own, each read by its columns' names. */
     final List<Named> rows(String sql) throws SQLException {
         connection.open();
+        connection.released.drain(connection.session().statements());
         Outcome outcome = connection.session().statements().query(sql);
         return outcome instanceof Outcome.Rows rows ? Named.of(rows.columns(), rows.rows()) : List.of();
     }

@@ -59,7 +59,7 @@ class LiveStatementReleaseTest {
 
     /**
      * Verifies: [CLIENT Prepared statements] a PreparedStatement dropped without close, found
-     * unreachable, has its server statement deallocated before the connection's next request, so
+     * unreachable, has its server statement deallocated before the connection next prepares, executes or queries, so
      * 3000 on one connection never meet TB918; so too a plain Statement's statement prepared for a
      * cursor, read by a fetch size, dropped with its result set unread; [DESIGN] D24.
      */
