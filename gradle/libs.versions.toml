@@ -23,4 +23,4 @@ nullaway = { module = "com.uber.nullaway:nullaway", version.ref = "nullaway" }
 [plugins]
 errorprone = { id = "net.ltgt.errorprone", version = "5.2.0" }
 spotbugs = { id = "com.github.spotbugs", version = "6.5.13" }
-spotless = { id = "com.diffplug.spotless", version = "8.11.0" }
+spotless = { id = "com.diffplug.spotless", version = "8.12.0" }
