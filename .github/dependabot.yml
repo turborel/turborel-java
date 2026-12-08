@@ -1,6 +1,6 @@
 # Updates of the build's tools and of the workflows' actions (RULES.md D4,
-# R-DEP-3). Each is proposed once it is two weeks old, as its own pull
-# request, its commit in CONTRIBUTING.md's form.
+# R-DEP-3). Each is proposed once it is 14 days old (R-DEP-4), as its own
+# pull request, its commit in CONTRIBUTING.md's form.
 version: 2
 updates:
   - package-ecosystem: gradle
