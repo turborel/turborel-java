@@ -31,12 +31,13 @@ import org.junit.jupiter.api.Test;
 
 /** The capability and setting {@code range}, and a connection sent on to a range's writer ([CLIENT Several servers]). */
 class RangeTest {
-    /** An Error of {@code sqlstate}, its detail, tag 8, {@code detail} if any. */
-    private static byte[] refusal(String sqlstate, @Nullable String detail) throws TurborelException {
+
+    /** An Error of {@code sqlstate} and {@code message}, its detail, tag 8, {@code detail} if any. */
+    private static byte[] refusal(String sqlstate, @Nullable String detail, String message) throws TurborelException {
         Writer w = new Writer()
                 .bits32(-919)
                 .string(sqlstate)
-                .string("refused")
+                .string(message)
                 .flag(false)
                 .flag(false)
                 .flag(false);
@@ -48,12 +49,18 @@ class RangeTest {
 
     /** A server on loopback that answers every connection with {@code sqlstate} and {@code detail}, {@code count} counting them. */
     private static Thread refusing(ServerSocket server, String sqlstate, @Nullable String detail, AtomicInteger count) {
+        return refusing(server, sqlstate, detail, "refused", count);
+    }
+
+    /** As {@link #refusing(ServerSocket, String, String, AtomicInteger)}, of {@code message}. */
+    private static Thread refusing(
+            ServerSocket server, String sqlstate, @Nullable String detail, String message, AtomicInteger count) {
         Thread thread = new Thread(() -> {
             try {
                 while (true) {
                     try (Socket accepted = server.accept()) {
                         count.incrementAndGet();
-                        accepted.getOutputStream().write(refusal(sqlstate, detail));
+                        accepted.getOutputStream().write(refusal(sqlstate, detail, message));
                         Ending.end(accepted);
                     }
                 }
@@ -228,34 +235,48 @@ class RangeTest {
     }
 
     /**
-     * Verifies: [CLIENT Several servers] a refusal of 08T04, a range that keeps bounds, is passed
-     * for the next host and never made again in a later round, though another host's 08T02 makes
-     * rounds again; one host alone gives the 08T04 as the server told it.
+     * Verifies: [CLIENT Several servers] a refusal of 08T05, a node of several ranges with no
+     * default range and a connection naming no range and no database, passes to the next host as
+     * any refusal does; one host alone gives it as the server told it, its message naming the
+     * ranges the node serves; 08T04, which no server sends now, is a refusal like any other, tried
+     * again in each round another host's 08T02 makes (Turborel's RULES.md D3619).
      */
     @Test
-    void aBoundedRangeIsPassedAndNotTriedAgain() throws IOException, TurborelException, InterruptedException {
-        AtomicInteger bounded = new AtomicInteger();
+    void aNodeOfSeveralRangesIsARefusalLikeAnyOther() throws IOException, TurborelException, InterruptedException {
+        String named = "a node of several ranges and no default range serves ranges 1, 2: name one, or RANGE_n";
+        AtomicInteger several = new AtomicInteger();
+        AtomicInteger old = new AtomicInteger();
         AtomicInteger reopens = new AtomicInteger();
-        Thread first;
-        Thread second;
+        List<Thread> threads = new ArrayList<>();
+        try (ServerSocket ranges = new ServerSocket(0, 8, InetAddress.getLoopbackAddress());
+                ServerSocket next = new ServerSocket(0, 8, InetAddress.getLoopbackAddress())) {
+            threads.add(refusing(ranges, "08T05", null, named, several));
+            threads.add(readyOnce(next));
+            try (Connection c = settings("turborel://ann@" + at(ranges) + "," + at(next) + "/?tls_mode=disable")
+                    .connect()) {
+                assertEquals("ANN", c.authorization(), "the next host");
+            }
+            TurborelException alone = assertThrows(
+                    TurborelException.class,
+                    () -> settings("turborel://ann@" + at(ranges) + "/?tls_mode=disable")
+                            .connect());
+            assertEquals("08T05", alone.getSQLState(), "as the server told it");
+            assertEquals(named, alone.getMessage());
+        }
         try (ServerSocket refused = new ServerSocket(0, 8, InetAddress.getLoopbackAddress());
                 ServerSocket opening = new ServerSocket(0, 8, InetAddress.getLoopbackAddress())) {
-            first = refusing(refused, "08T04", null, bounded);
-            second = reopening(opening, 2, reopens);
+            threads.add(refusing(refused, "08T04", null, old));
+            threads.add(reopening(opening, 2, reopens));
             try (Connection c = settings("turborel://ann@" + at(refused) + "," + at(opening)
                             + "/?tls_mode=disable&connect_timeout=5")
                     .connect()) {
                 assertEquals("ANN", c.authorization());
             }
             assertEquals(3, reopens.get());
-            assertEquals(1, bounded.get(), "tried in the first round alone");
-            TurborelException alone = assertThrows(
-                    TurborelException.class,
-                    () -> settings("turborel://ann@" + at(refused) + "/?tls_mode=disable")
-                            .connect());
-            assertEquals("08T04", alone.getSQLState(), "as the server told it");
+            assertEquals(3, old.get(), "08T04 tried in each round, no special case");
         }
-        first.join();
-        second.join();
+        for (Thread each : threads) {
+            each.join();
+        }
     }
 }

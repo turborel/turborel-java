@@ -83,7 +83,11 @@ Its parts are percent-encoded, so `p%40ss` is the password `p@ss` and
 brackets. The path names the database, of those the server serves, as
 the setting `database` does: the server reads it as an identifier, so
 `/sales` is SALES and `/%22Hr%22` is Hr. An empty path, or `/` alone,
-names none, the server's default. A database the server does not serve
+names none, the server's default; on a compute node or follower of a
+cluster, the node's default range. Each range of a cluster is a
+database, `RANGE_n`, so `turborel://app@follower1:7422/RANGE_1` names
+range 1; a node of several ranges and no default range refuses a
+connection naming no range and no database (08T05). A database the server does not serve
 is refused as the connection opens (SQLSTATE 08004). The setting `role`
 names the role the session sets as it signs in, over the user's default
 role; one not granted refuses the connection (0P000). The setting

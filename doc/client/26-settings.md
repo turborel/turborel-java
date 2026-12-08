@@ -148,8 +148,8 @@ TCP is refused before anything is sent. Credentials held in memory,
 `setCredentials`, are presented in place of `tls_certificate` and
 `tls_key`. TLS takes the versions and offers the groups of `offering`.
 It asks for every capability but compression, `range` among them
-whether or not a range is named, as a compute node or follower whose
-range keeps bounds refuses a Hello that does not ask for it (08T04).
+whether or not a range is named; a Hello that does not ask for it is
+served alike by every node, whatever bounds its range keeps.
 It names `database` and `role` in Hello, sends `application_name` as
 the attribute `application`, and `range`, a whole number from 1, as the
 attribute `range` (Turborel's RULES.md D3610, D3619). Under `target`, it asks the server's role, as `Role.of`
@@ -177,8 +177,14 @@ brackets: that node is connected to at once, with the same settings and
 TLS verifying its certificate for the host the address names, as far as
 three times in a row, before the next host. An 08T03 of no detail, or
 of an address with no port or no host, or a fourth in a row, is a
-refusal like any other. A refusal of 08T04 is given as the server told
-it, and no later round tries that host again.
+refusal like any other. On a compute node or follower of a cluster, a
+connection that names no database is of the node's default range,
+CLUSTER.DEFAULT_RANGE; each range is a database, `RANGE_n`, which a
+connection may name, as `turborel://app@follower1:7422/RANGE_1`. A node
+that serves several ranges and has no default range refuses one that
+names no range and no database with 08T05, its message naming the
+ranges it serves, and the next host is tried as for any refusal
+(Turborel's RULES.md D3619).
 
 **Roles.** `Role.of` reads SERVER_READ_ONLY, as the server told it,
 `YES` being read-only; of a server that does not tell it, it runs

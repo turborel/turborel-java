@@ -40,9 +40,10 @@ import org.jspecify.annotations.Nullable;
  * a connection it made, is passed by every connection of the same settings after, a pool's too,
  * never sent anything again on the driver's own (RULES.md D21). A host that refuses a login with
  * 53100, its database waiting for room under STORAGE.MAX_BYTES, is passed for the next and not tried
- * again in a later round of the same connecting, as that wait lasts until an operator acts, and
- * so is one that refuses with 08T04, a range that keeps bounds. A refusal of 08T03 is followed to
- * the node its detail names, as far as three times in a row (Turborel's RULES.md D3610, D3619). As Turborel's {@code
+ * again in a later round of the same connecting, as that wait lasts until an operator acts. A
+ * refusal of 08T03 is followed to the node its detail names, as far as three times in a row
+ * (Turborel's RULES.md D3610); one of 08T05, a node of several ranges and no default range, is a
+ * refusal like any other (Turborel's RULES.md D3619). As Turborel's {@code
  * client/src/failover.rs}, which has no gone host.
  */
 final class Failover {
@@ -68,12 +69,11 @@ final class Failover {
     private static final int NANOS_PER_MILLI = 1_000_000;
 
     /**
-     * The refusals whose host is passed in every later round of the same connecting: 53100, a
+     * The refusal whose host is passed in every later round of the same connecting: 53100, a
      * database waiting for room under its STORAGE.MAX_BYTES, no moment's wait (Turborel's RULES.md
-     * D3641); 08T04, a range that keeps bounds refusing a client that did not ask for {@code range},
-     * not to be retried (Turborel's RULES.md D3619).
+     * D3641).
      */
-    private static final java.util.Set<String> PASSED_LATER = java.util.Set.of("53100", "08T04");
+    private static final String FULL = "53100";
 
     /** A refusal sending the connection on to the node that writes its range, its detail that node's address. */
     private static final String SENT_ON = "08T03";
@@ -188,7 +188,7 @@ final class Failover {
                     if (Failure.gone(failure.getSQLState())) {
                         settings.gone(host);
                     }
-                    if (PASSED_LATER.contains(failure.getSQLState())) {
+                    if (FULL.equals(failure.getSQLState())) {
                         full.put(host, failure);
                     }
                     at.add(reached.at());

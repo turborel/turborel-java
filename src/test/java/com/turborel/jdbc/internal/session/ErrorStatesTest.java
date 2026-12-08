@@ -103,13 +103,13 @@ class ErrorStatesTest {
     }
 
     /**
-     * Verifies: [PROTOCOL Errors and notices] class 25, 25000, 25001 and 25006: given as the server
+     * Verifies: [PROTOCOL Errors and notices] class 25, 25000, 25001, 25006 and 25007: given as the server
      * sent it, the transaction's state as the Error's active flag says, the connection kept, never
      * retried.
      */
     @Test
     void anInvalidTransactionStateFollowsTheActiveFlag() throws TurborelException {
-        for (String state : List.of("25000", "25001", "25006")) {
+        for (String state : List.of("25000", "25001", "25006", "25007")) {
             for (boolean active : new boolean[] {true, false}) {
                 Connection c = failedThenKept(-910, state, active);
                 assertEquals(active, c.inTransaction(), state + " active " + active);

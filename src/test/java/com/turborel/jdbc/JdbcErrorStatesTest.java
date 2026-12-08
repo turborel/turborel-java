@@ -38,7 +38,8 @@ class JdbcErrorStatesTest {
      * SQLNonTransientConnectionException}, the connection closed; 28T02 of SQLCODE -104 as a {@link
      * java.sql.SQLInvalidAuthorizationSpecException}, the connection kept, and 28000 of -919, a user
      * dropped, as one too, the connection closed; TB911, TB918, TB910, TB912,
-     * TB914, TB915, TB916 and class 25 never as a connection exception, the connection kept.
+     * TB914, TB915, TB916 and class 25, 25007 among it, never as a connection exception, the
+     * connection kept; 08T05 as a {@link SQLNonTransientConnectionException}, never a transient one.
      */
     @Test
     void eachStateIsItsJdbcClass() throws SQLException {
@@ -53,14 +54,16 @@ class JdbcErrorStatesTest {
         Failed dropped = failed(-919, "28000", false);
         assertInstanceOf(java.sql.SQLInvalidAuthorizationSpecException.class, dropped.failure());
         assertTrue(dropped.connection().isClosed(), "28000 of -919, the user dropped: the connection lost");
+        Failed several = failed(-919, "08T05", false);
+        assertInstanceOf(SQLNonTransientConnectionException.class, several.failure(), "08T05, never transient");
         for (String state : List.of("TBS01", "TBR04")) {
             Failed f = failed(-917, state, false);
             assertInstanceOf(SQLNonTransientConnectionException.class, f.failure(), state);
             assertTrue(f.connection().isClosed(), state + ": the server gone");
             assertFalse(f.connection().isValid(0));
         }
-        for (String state :
-                List.of("TB911", "TB918", "TB910", "TB912", "TB914", "TB915", "TB916", "25000", "25001", "25006")) {
+        for (String state : List.of(
+                "TB911", "TB918", "TB910", "TB912", "TB914", "TB915", "TB916", "25000", "25001", "25006", "25007")) {
             Failed f = failed(-910, state, false);
             assertFalse(f.failure() instanceof java.sql.SQLRecoverableException, state);
             assertFalse(f.failure() instanceof SQLNonTransientConnectionException, state);

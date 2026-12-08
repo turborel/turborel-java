@@ -160,7 +160,10 @@ too. Each waits as `Timeouts.DEFAULT` says and asks for
 `Offer.standard()`. An offer's `database` names the database Hello asks
 for, among those the server serves, and its `role` the role the session
 sets as it begins, over the user's default role, each read by the
-server as an identifier *(extension)*. A database not served is refused
+server as an identifier *(extension)*; none, the server's default, or
+on a compute node or follower of a cluster its default range, each range
+a database `RANGE_n` (08T05 where a node of several ranges has no
+default). A database not served is refused
 before the user is proved (08004), and a role not granted refuses the
 login (0P000). `Offer.standard()` asks for `range`, and an offer's
 `range` names the range of a cluster the connection is for, as Hello's
