@@ -34,20 +34,23 @@ final class Timeouts {
     }
 
     /**
-     * A Cancel by {@code canceller} in {@code seconds}, unless the statement ends first.
+     * A Cancel by {@code canceller} in {@code seconds} of the statement of {@code generation},
+     * sent only if it runs still, so a timeout firing as its statement ends never cancels another
+     * (RULES.md D25).
      *
      * @param canceller what cancels the statement, or none
+     * @param generation the statement's, as its connection's gate gave it
      * @param seconds the timeout, 0 for none
      * @return what stops it, or none
      */
-    static @Nullable ScheduledFuture<?> start(@Nullable Canceller canceller, int seconds) {
+    static @Nullable ScheduledFuture<?> start(@Nullable Canceller canceller, long generation, int seconds) {
         if (canceller == null || seconds <= 0) {
             return null;
         }
         return timer().schedule(
                         () -> {
                             try {
-                                canceller.cancel();
+                                canceller.cancelIf(generation);
                             } catch (com.turborel.jdbc.TurborelException late) {
                                 // The statement ended as the Cancel was sent: nothing is left to cancel.
                             }

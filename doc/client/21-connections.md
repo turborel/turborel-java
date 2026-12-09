@@ -60,6 +60,13 @@ public final class Controls {
 public final class Canceller {
     public void cancel() throws TurborelException;
     public void cancelWithin(Duration limit) throws TurborelException;
+    public boolean cancelIf(long generation) throws TurborelException;
+}
+
+public final class CancelGate {                    // Told.cancels()
+    public long begin(Object by);
+    public void end(long generation);
+    public long runningOf(Object by);
 }
 
 public record Offer(List<String> capabilities, List<Attribute> attributes, int compressFrom,
@@ -257,8 +264,14 @@ Terminate, and the server rolls back a transaction open. A JDBC
 connection's `close` rolls back first ([Connection](02-api-connection.md)).
 `canceller` gives what cancels the statement running, over a connection
 of its own, carrying the session's cancel key, which it never shows;
-`cancel` gives up after `CANCEL_WITHIN`. A connection lost takes no
-more, `isLost` saying so.
+`cancel` gives up after `CANCEL_WITHIN`. Cancel names only the session,
+so it cancels whatever the connection runs as it arrives: the connection
+sends no request while a Cancel is in flight, until the server has
+applied it. `cancel` sends one whatever runs, the program's to time;
+`cancelIf` sends one only while the statement of a generation runs, as
+`CancelGate.begin` gave it and `end` ended it, so a Cancel late for its
+statement never cancels the next (RULES.md D25). A connection lost
+takes no more, `isLost` saying so.
 
 ## ERRORS
 

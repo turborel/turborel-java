@@ -24,15 +24,30 @@ public final class Canceller {
 
     private final Target target;
     private final CancelKey key;
+    private final CancelGate gate;
 
     /** The key it cancels by, which no one else is shown: for the session's tests to compare. */
     CancelKey key() {
         return key;
     }
 
-    Canceller(Target target, CancelKey key) {
+    Canceller(Target target, CancelKey key, CancelGate gate) {
         this.target = target;
         this.key = key;
+        this.gate = gate;
+    }
+
+    /**
+     * Cancels the statement of {@code generation} if its connection runs it still, as a timeout or
+     * a JDBC statement's {@code cancel} does: sent only then, and the connection sending no request
+     * until it is applied, so it never cancels another statement (RULES.md D25).
+     *
+     * @param generation what {@link CancelGate#begin} gave
+     * @return whether a Cancel was sent
+     * @throws TurborelException as {@link #cancel}
+     */
+    public boolean cancelIf(long generation) throws TurborelException {
+        return claimed(generation, Timeouts.CANCEL_WITHIN);
     }
 
     /**
@@ -52,6 +67,24 @@ public final class Canceller {
      * @throws TurborelException as {@link #cancel}
      */
     public void cancelWithin(Duration limit) throws TurborelException {
+        claimed(CancelGate.ANY, limit);
+    }
+
+    /** Sends a Cancel if the gate grants {@code generation}, the connection's requests held until it is applied. */
+    private boolean claimed(long generation, Duration limit) throws TurborelException {
+        if (!gate.claim(generation)) {
+            return false;
+        }
+        try {
+            sent(limit);
+            return true;
+        } finally {
+            gate.release();
+        }
+    }
+
+    /** Sends the Cancel and waits for the server to close the connection, as it has applied it. */
+    private void sent(Duration limit) throws TurborelException {
         Duplex duplex = target.opened(limit).duplex();
         try {
             OutputStream out = duplex.output();

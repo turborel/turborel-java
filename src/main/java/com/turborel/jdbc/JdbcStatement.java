@@ -92,7 +92,10 @@ class JdbcStatement implements Statement {
         warnings = null;
         generated = List.of();
         updateCount = NO_COUNT;
-        ScheduledFuture<?> timeout = Timeouts.start(connection.session().canceller(), queryTimeout);
+        com.turborel.jdbc.internal.session.CancelGate gate =
+                connection.session().told().cancels();
+        long generation = gate.begin(this);
+        ScheduledFuture<?> timeout = Timeouts.start(connection.session().canceller(), generation, queryTimeout);
         try {
             boolean ran = run.run();
             connection.transactionChecked();
@@ -102,6 +105,7 @@ class JdbcStatement implements Statement {
             throw Errors.classed(failure);
         } finally {
             Timeouts.stop(timeout);
+            gate.end(generation);
             warnings = Errors.warnings(connection.session().told().takeConditions());
         }
     }
@@ -491,8 +495,9 @@ class JdbcStatement implements Statement {
         open();
         com.turborel.jdbc.internal.session.Canceller canceller =
                 connection.session().canceller();
-        if (canceller != null) {
-            canceller.cancel();
+        long generation = connection.session().told().cancels().runningOf(this);
+        if (canceller != null && generation != 0) {
+            canceller.cancelIf(generation);
         }
     }
 

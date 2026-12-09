@@ -67,6 +67,7 @@ Each is told in full in [§7](#7-the-decisions).
 | D22 | A result set of a server cursor is closed as its transaction ends, nothing sent for its cursor |
 | D23 | Class 28 of SQLCODE -919 ends the connection; a statement's class 28 of another SQLCODE leaves it |
 | D24 | Server statements are released as the program lets go of them: at close, and of a JDBC statement found unreachable |
+| D25 | A Cancel is sent only while the statement it means runs, and the connection sends nothing while one is in flight |
 
 ---
 
@@ -769,6 +770,23 @@ prepares, executes or queries, its own queries of DatabaseMetaData,
 threads at once. A cursor not open, or a statement the session forgot
 already, is no failure of what it then runs. The driver keeps no cache of statements. The low-level
 `Statements.prepare` gives a statement the program deallocates itself.
+
+#### D25. A Cancel is sent only while the statement it means runs, and the connection sends nothing while one is in flight
+
+Cancel names only the session's key, and the server cancels whatever
+statement the session runs as it arrives, ignoring one that finds the
+session idle. A Cancel sent for a statement that ends just before it
+lands would cancel the next statement on the connection, another
+caller's once a pool hands the connection on. So each connection keeps a
+`CancelGate`: a JDBC statement's run begins and ends a generation, a
+query timeout and `Statement.cancel` send Cancel only while the
+generation they mean runs, `cancel` only for the Statement's own, and
+the connection writes no request, of any kind, while a Cancel is in
+flight, until the server's close of the cancelling connection says it
+was applied. A Cancel late for its statement then either is not sent or
+lands on an idle session. The connection is kept, never discarded for a
+cancel. The low-level `Canceller.cancel` sends whatever runs, the
+program's to time, and is waited for alike.
 
 ---
 

@@ -54,13 +54,15 @@
   <!-- A statement's results hold lists they copied unmodifiable, and a
        failure that is the program's to read; a connection hands out the
        views of itself that run its statements, control its session and
-       tell what the server told: that is what they are for. -->
+       tell what the server told, and what it told the gate that orders
+       its Cancels: that is what they are for. -->
   <Match>
     <Or>
       <Class name="com.turborel.jdbc.internal.session.Batch"/>
       <Class name="com.turborel.jdbc.internal.session.Outcome$Rows"/>
       <Class name="com.turborel.jdbc.internal.session.Ran"/>
       <Class name="com.turborel.jdbc.internal.session.Connection"/>
+      <Class name="com.turborel.jdbc.internal.session.Told"/>
       <Class name="com.turborel.jdbc.internal.session.Import$Cause"/>
     </Or>
     <Or>

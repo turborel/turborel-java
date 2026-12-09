@@ -35,6 +35,7 @@ public final class Told {
     private final Deque<Debugging.Event> events = new ArrayDeque<>();
     private @Nullable Consumer<Reply.Notice> handler;
     private @Nullable Runnable whenGone;
+    private final CancelGate cancels = new CancelGate();
     private @Nullable Long position;
     private Completed.@Nullable Fields completed;
     private @Nullable Integer compress;
@@ -124,6 +125,15 @@ public final class Told {
     @Nullable
     Long position() {
         return position;
+    }
+
+    /**
+     * What keeps a late Cancel of the session from cancelling another statement.
+     *
+     * @return the gate
+     */
+    public CancelGate cancels() {
+        return cancels;
     }
 
     /**

@@ -95,9 +95,17 @@ asked for by name or number.
 still running after so many seconds, 0 for none; `cancel` cancels the
 one running now, from another thread. Each sends the server Cancel over
 a connection of its own, as [Connections](21-connections.md) says, and
-a statement cancelled fails (TB920). A connection over a stream the
-program gave cannot be cancelled. The timer runs on the driver's
-thread `turborel-jdbc-timeouts`.
+a statement cancelled fails (TB920). Cancel names only the session, so
+it cancels whatever the connection runs as it arrives. A timeout or
+`cancel` therefore sends it only while the statement it means still
+runs, `cancel` only for its own statement, and the connection sends
+nothing more, no statement, fetch or COMMIT, until a Cancel in flight
+has been applied: one that arrives as its statement has just ended finds
+the session idle, which the server ignores, and never cancels the next
+statement, whichever caller runs it. The connection stays usable after
+a cancel (RULES.md D25). A connection over a stream the program gave
+cannot be cancelled. The timer runs on the driver's thread
+`turborel-jdbc-timeouts`.
 
 **Warnings.** A statement's warnings are the conditions its completion
 carried, granted `conditions`, each an `SQLWarning` of its SQLSTATE and

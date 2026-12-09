@@ -42,7 +42,7 @@ class CancellerTest {
                 }
             });
             thread.start();
-            new Canceller(new Target.Tcp(at(server)), key()).cancel();
+            new Canceller(new Target.Tcp(at(server)), key(), new CancelGate()).cancel();
             thread.join();
             assertArrayEquals(new Request.Cancel(key()).encode(), sent.get());
         }
@@ -56,7 +56,7 @@ class CancellerTest {
     @Test
     void aCancelGivesUpInTime() throws TurborelException, IOException {
         try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
-            Canceller canceller = new Canceller(new Target.Tcp(at(server)), key());
+            Canceller canceller = new Canceller(new Target.Tcp(at(server)), key(), new CancelGate());
             long began = System.nanoTime();
             TurborelException late =
                     assertThrows(TurborelException.class, () -> canceller.cancelWithin(Duration.ofMillis(200)));
@@ -67,7 +67,7 @@ class CancellerTest {
         try (ServerSocket closed = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             nobody = at(closed);
         }
-        Canceller unreachable = new Canceller(new Target.Tcp(nobody), key());
+        Canceller unreachable = new Canceller(new Target.Tcp(nobody), key(), new CancelGate());
         assertEquals(
                 "08006",
                 assertThrows(TurborelException.class, unreachable::cancel).getSQLState());

@@ -380,7 +380,7 @@ public final class Connection implements AutoCloseable {
     public @Nullable Canceller canceller() {
         Target to = reach;
         CancelKey cancels = key;
-        return to == null || cancels == null ? null : new Canceller(to, cancels);
+        return to == null || cancels == null ? null : new Canceller(to, cancels, told.cancels());
     }
 
     /**
@@ -507,6 +507,7 @@ public final class Connection implements AutoCloseable {
 
     /** Refuses a request on a connection lost, or, while a copy is under way, one not of the copy. */
     private void writable(boolean ofCopy) throws TurborelException {
+        told.cancels().settle();
         TurborelException was = lost;
         if (was != null) {
             throw was;
