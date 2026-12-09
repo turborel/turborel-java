@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 /** A late Cancel never cancels another statement ([PROTOCOL Cancel 'Z']). */
 class CancelGateTest {
     /**
-     * Verifies: [PROTOCOL Cancel 'Z'] a Cancel of a statement is claimed only while that statement
+     * Verifies: [CLIENT Running statements], [PROTOCOL Cancel 'Z'] a Cancel of a statement is claimed only while that statement
      * runs: once it has ended, or another statement of the connection runs, the claim is refused;
      * a Cancel claimed while it ran holds the connection's next request until it is applied, so it
      * finds the session idle, never the next statement; a JDBC statement's cancel finds only the
@@ -60,7 +60,7 @@ class CancelGateTest {
     }
 
     /**
-     * Verifies: [PROTOCOL Cancel 'Z'] a Canceller's cancel of a generation sends Cancel while that
+     * Verifies: [CLIENT Running statements], [PROTOCOL Cancel 'Z'] a Canceller's cancel of a generation sends Cancel while that
      * generation runs, and none once it has ended, no connection made; [DESIGN] D25.
      */
     @Test

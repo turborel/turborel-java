@@ -117,7 +117,7 @@ class LiveLateCancelTest {
     }
 
     /**
-     * Verifies: [PROTOCOL Cancel 'Z'] two connections shared by callers, half of whom cancel their
+     * Verifies: [CLIENT Running statements], [PROTOCOL Cancel 'Z'] two connections shared by callers, half of whom cancel their
      * statement late, at random within 3 ms after it ended, its connection gone to another caller,
      * as a timeout firing as its statement ends does, and half of whom cancel nothing: no statement
      * of a caller that cancels nothing ever fails with TB920, as a Cancel is sent only while the
