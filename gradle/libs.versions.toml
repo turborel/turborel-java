@@ -4,7 +4,7 @@
 
 [versions]
 checkstyle = "14.4.0"
-errorprone = "2.53.0"
+errorprone = "2.54.0"
 jacoco = "0.8.16"
 jspecify = "1.0.1"
 junit = "6.1.3"
